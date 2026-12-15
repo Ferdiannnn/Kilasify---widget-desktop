@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Sela.Lyrics;
+namespace Kilasify.Lyrics;
 
 internal sealed record LyricWord(string Text, TimeSpan Start, TimeSpan? End = null);
 

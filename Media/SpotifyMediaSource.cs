@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
-namespace Sela.Media;
+namespace Kilasify.Media;
 
 internal sealed record Track(string Title, string Artist, string Album);
 

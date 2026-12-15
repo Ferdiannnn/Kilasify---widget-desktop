@@ -5,7 +5,7 @@ using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
-namespace Sela.Lyrics;
+namespace Kilasify.Lyrics;
 
 internal static class Lyricsfile
 {

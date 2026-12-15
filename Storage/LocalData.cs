@@ -1,23 +1,63 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Sela.Lyrics;
-using Sela.Media;
+using Kilasify.Lyrics;
+using Kilasify.Media;
 
-namespace Sela.Storage;
+namespace Kilasify.Storage;
 
 internal sealed record WidgetPosition(int Left, int Top);
 
-internal sealed class LocalData
+internal sealed class LocalData(string localAppData)
 {
     private const long MaxLyricsBytes = 1024 * 1024;
-    private readonly string _directory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sela");
+    private readonly string _directory = Path.Combine(localAppData, "Kilasify");
+    private readonly string _legacyDirectory = Path.Combine(localAppData, "Sela");
+
+    public LocalData() : this(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) { }
 
     private string PositionFile => Path.Combine(_directory, "position.json");
     private string AutomaticLyricsFile => Path.Combine(_directory, "automatic-lyrics.json");
+
+    public void MigrateFromSela()
+    {
+        CopyLegacyFile("position.json");
+        CopyLegacyFile("automatic-lyrics.json");
+
+        var lyricsDirectory = Path.Combine(_legacyDirectory, "lyrics");
+        if (!Directory.Exists(lyricsDirectory))
+            return;
+
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(lyricsDirectory, "*.lrc"))
+                CopyLegacyFile(Path.Combine("lyrics", Path.GetFileName(path)));
+        }
+        catch (Exception error) when (IsFileError(error))
+        {
+            Debug.WriteLine(error);
+        }
+    }
+
+    private void CopyLegacyFile(string relativePath)
+    {
+        var source = Path.Combine(_legacyDirectory, relativePath);
+        var destination = Path.Combine(_directory, relativePath);
+        if (!File.Exists(source) || File.Exists(destination))
+            return;
+
+        try
+        {
+            WriteAtomically(destination, temporary => File.Copy(source, temporary), overwrite: false);
+        }
+        catch (Exception error) when (IsFileError(error))
+        {
+            Debug.WriteLine(error);
+        }
+    }
 
     public WidgetPosition? LoadPosition()
     {
@@ -82,15 +122,18 @@ internal sealed class LocalData
         return reader.ReadToEnd();
     }
 
-    private static void Write(string path, string content)
+    private static void Write(string path, string content) =>
+        WriteAtomically(path, temporary => File.WriteAllText(temporary, content), overwrite: true);
+
+    private static void WriteAtomically(string path, Action<string> stage, bool overwrite)
     {
         var parent = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(parent);
         var temporary = Path.Combine(parent, $"{Guid.NewGuid():N}.tmp");
         try
         {
-            File.WriteAllText(temporary, content);
-            File.Move(temporary, path, overwrite: true);
+            stage(temporary);
+            File.Move(temporary, path, overwrite);
         }
         finally
         {

@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Sela.Lyrics;
+namespace Kilasify.Lyrics;
 
 internal enum LyricsStatus { Idle, Searching, Found, Missing, Offline, Delayed }
 

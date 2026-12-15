@@ -7,11 +7,11 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\Sela.ico</ApplicationIcon>
-    <Version>0.3.0</Version>
+    <ApplicationIcon>Assets\Kilasify.ico</ApplicationIcon>
+    <Version>0.4.0</Version>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="Assets\Sela.ico" />
+    <Resource Include="Assets\Kilasify.ico" />
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
     <AssemblyMetadata Include="LrclibContact" Value="$(LrclibContact)" Condition="'$(LrclibContact)' != ''" />
   </ItemGroup>

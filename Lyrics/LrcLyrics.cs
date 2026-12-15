@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Sela.Lyrics;
+namespace Kilasify.Lyrics;
 
 internal static partial class LrcLyrics
 {

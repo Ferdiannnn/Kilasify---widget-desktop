@@ -8,9 +8,9 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Sela.Media;
+using Kilasify.Media;
 
-namespace Sela.Lyrics;
+namespace Kilasify.Lyrics;
 
 internal sealed record LyricsQuery(Track Track, int? DurationSeconds)
 {
@@ -184,7 +184,7 @@ internal sealed class LrclibClient(HttpClient? client = null)
     private static string CreateUserAgent()
     {
         var assembly = typeof(LrclibClient).Assembly;
-        var name = $"Sela/{assembly.GetName().Version?.ToString(3) ?? "0.3.0"}";
+        var name = $"Kilasify/{assembly.GetName().Version?.ToString(3) ?? "0.4.0"}";
         var contact = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == "LrclibContact")?.Value;
         return string.IsNullOrWhiteSpace(contact) ? name : $"{name} (+{contact})";

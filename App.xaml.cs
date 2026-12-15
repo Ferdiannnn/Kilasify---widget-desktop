@@ -1,5 +1,5 @@
 using System.Windows;
 
-namespace Sela;
+namespace Kilasify;
 
 public partial class App : Application;

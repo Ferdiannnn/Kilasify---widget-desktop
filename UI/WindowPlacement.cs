@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Interop;
-using Sela.Storage;
+using Kilasify.Storage;
 
-namespace Sela.UI;
+namespace Kilasify.UI;
 
 internal sealed partial class WindowPlacement(Window window)
 {

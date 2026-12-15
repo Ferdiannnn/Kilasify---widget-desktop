@@ -9,15 +9,15 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using Sela.Lyrics;
-using Sela.Media;
-using Sela.Storage;
-using Sela.UI;
+using Kilasify.Lyrics;
+using Kilasify.Media;
+using Kilasify.Storage;
+using Kilasify.UI;
 using DrawingIcon = System.Drawing.Icon;
 using Forms = System.Windows.Forms;
 using PlacementMode = System.Windows.Controls.Primitives.PlacementMode;
 
-namespace Sela;
+namespace Kilasify;
 
 public partial class MainWindow : Window
 {
@@ -47,7 +47,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _placement = new WindowPlacement(this);
-        _automaticLyricsEnabled = _data.LoadAutomaticLyrics();
         _automaticLyrics.Changed += UpdateDisplay;
         _displayTimer.Tick += (_, _) => UpdateDisplay();
         _karaokeTimer.Tick += (_, _) => RenderKaraoke(TimedLyrics, _playback?.PositionAt(DateTimeOffset.Now));
@@ -65,6 +64,8 @@ public partial class MainWindow : Window
         if (_tray is not null)
             return;
 
+        _data.MigrateFromSela();
+        _automaticLyricsEnabled = _data.LoadAutomaticLyrics();
         _placement.Restore(_data.LoadPosition());
         CreateTray();
         SizeChanged += (_, _) => KeepVisibleAfterLayout();
@@ -91,12 +92,12 @@ public partial class MainWindow : Window
     private void CreateTray()
     {
         _trayMenu = new Forms.ContextMenuStrip();
-        _trayMenu.Items.Add("Tampilkan Sela", null, (_, _) => ShowWidget());
+        _trayMenu.Items.Add("Tampilkan Kilasify", null, (_, _) => ShowWidget());
         _trayMenu.Items.Add("Kembalikan ke tengah atas", null, (_, _) => ResetPosition());
         _trayMenu.Items.Add("Sembunyikan ke tray", null, (_, _) => Hide());
         _trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        _trayMenu.Items.Add("Keluar dari Sela", null, (_, _) => Close());
-        var resource = Application.GetResourceStream(new Uri("/Sela;component/Assets/Sela.ico", UriKind.Relative));
+        _trayMenu.Items.Add("Keluar dari Kilasify", null, (_, _) => Close());
+        var resource = Application.GetResourceStream(new Uri("/Kilasify;component/Assets/Kilasify.ico", UriKind.Relative));
         if (resource is not null)
         {
             using var stream = resource.Stream;
@@ -107,7 +108,7 @@ public partial class MainWindow : Window
         _tray = new Forms.NotifyIcon
         {
             Icon = _trayIcon ?? SystemIcons.Application,
-            Text = "Sela",
+            Text = "Kilasify",
             ContextMenuStrip = _trayMenu,
             Visible = true
         };
@@ -257,7 +258,7 @@ public partial class MainWindow : Window
     private string LyricsStatusMessage()
     {
         if (_playback is null)
-            return _mediaUnavailable ? "Sela sedang mencoba terhubung kembali ke media Windows." : "Putar lagu di aplikasi Spotify.";
+            return _mediaUnavailable ? "Kilasify sedang mencoba terhubung kembali ke media Windows." : "Putar lagu di aplikasi Spotify.";
         if (!_automaticLyricsEnabled)
             return _lyricsError ?? "Lirik otomatis dimatikan. Aktifkan kembali lewat menu widget atau impor file .lrc.";
         if (_automaticLyrics.Result?.Instrumental == true)
@@ -267,7 +268,7 @@ public partial class MainWindow : Window
         {
             LyricsStatus.Searching => "Mencari lirik di LRCLIB…",
             LyricsStatus.Missing => "Lirik untuk versi lagu ini belum tersedia di LRCLIB.",
-            LyricsStatus.Offline => "LRCLIB belum bisa dihubungi. Sela akan mencoba lagi.",
+            LyricsStatus.Offline => "LRCLIB belum bisa dihubungi. Kilasify akan mencoba lagi.",
             LyricsStatus.Delayed => "Pencarian lirik akan dilanjutkan sebentar lagi.",
             _ => "Menunggu informasi lagu dari Spotify."
         };
@@ -399,7 +400,7 @@ public partial class MainWindow : Window
         catch (Exception error) when (LocalData.IsFileError(error))
         {
             Debug.WriteLine(error);
-            _tray?.ShowBalloonTip(3000, "Sela", "Posisi widget gagal disimpan.", Forms.ToolTipIcon.Warning);
+            _tray?.ShowBalloonTip(3000, "Kilasify", "Posisi widget gagal disimpan.", Forms.ToolTipIcon.Warning);
         }
     }
 
@@ -435,7 +436,7 @@ public partial class MainWindow : Window
         catch (Exception error) when (LocalData.IsFileError(error))
         {
             Debug.WriteLine(error);
-            _tray?.ShowBalloonTip(3000, "Sela", "Pengaturan lirik gagal disimpan.", Forms.ToolTipIcon.Warning);
+            _tray?.ShowBalloonTip(3000, "Kilasify", "Pengaturan lirik gagal disimpan.", Forms.ToolTipIcon.Warning);
         }
 
         RefreshLyricsLookup();

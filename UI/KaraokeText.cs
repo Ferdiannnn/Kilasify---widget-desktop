@@ -7,9 +7,9 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using Sela.Lyrics;
+using Kilasify.Lyrics;
 
-namespace Sela.UI;
+namespace Kilasify.UI;
 
 public sealed partial class KaraokeText : TextBlock
 {
