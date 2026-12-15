@@ -2,9 +2,25 @@
 
 Sela adalah widget desktop untuk Windows 10 (versi 2004 atau lebih baru) dan Windows 11. Widget tampil di atas jendela desktop biasa. Saat pertama dijalankan, posisinya ada di tengah atas layar utama.
 
+## Instal di Windows x64
+
+Salin baris ini ke PowerShell atau CMD.
+
+```text
+powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/Ferdiannnn/dynamicisland/main/install.ps1')))"
+```
+
+Installer mengambil `Sela.exe` dari rilis stabil terbaru, memeriksa checksum yang diberikan GitHub, lalu memasangnya ke `%LOCALAPPDATA%\Programs\Sela` tanpa akses admin. Buka **Sela** dari Start Menu. Untuk memperbarui, tutup Sela lewat tray dan jalankan perintah yang sama. Pengaturan dan file lirik tetap tersimpan di profil pengguna.
+
+Perintah online tersedia setelah `install.ps1` ada di cabang `main` dan `Sela.exe` diunggah sebagai aset [GitHub Release](https://github.com/Ferdiannnn/dynamicisland/releases). Dari salinan proyek, executable hasil build juga bisa dipasang langsung dengan perintah berikut di PowerShell atau CMD.
+
+```text
+powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Get-Content -Raw -LiteralPath '.\install.ps1'))) -SourceExe '.\bin\publish\win-x64\Sela.exe'"
+```
+
 ## Cara pakai
 
-1. Jalankan `Sela.exe`. Geser bagian jam atau pegangan kecil di atas widget untuk memindahkannya. Posisi terakhir akan dipakai saat Sela dibuka kembali.
+1. Buka **Sela** dari Start Menu atau jalankan `Sela.exe`. Geser bagian jam atau pegangan kecil di atas widget untuk memindahkannya. Posisi terakhir akan dipakai saat Sela dibuka kembali.
 2. Putar lagu di aplikasi desktop Spotify. Sela membaca sesi media Windows, lalu menampilkan judul, artis, dan sampul yang dikirim Spotify.
 3. Jika lirik bertanda waktu tersedia, baris yang sedang dinyanyikan muncul otomatis di bawah jam. Klik panah untuk melihat baris berikutnya dan tombol pemutaran. Jika Windows belum memberi posisi putar, atau LRCLIB hanya punya lirik tanpa penanda waktu, teks bisa dibaca dan digulir di panel.
 4. Gunakan **Impor .lrc** untuk memakai file lirik pilihan sendiri. Lirik yang diimpor disimpan per lagu dan tampil lebih dulu ketika lagu itu diputar lagi.
@@ -28,6 +44,8 @@ Perintah berikut membuat satu executable mandiri untuk Windows x64.
 ```powershell
 dotnet publish Sela.csproj -c Release -r win-x64 --self-contained -o bin/publish/win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None
 ```
+
+Untuk mendistribusikan build, unggah `bin/publish/win-x64/Sela.exe` sebagai aset dengan nama **Sela.exe** di rilis GitHub. Publikasikan sebagai rilis stabil agar installer bisa menemukannya.
 
 `MainWindow.xaml` berisi tata letak widget. Panel informasi baru bisa ditambahkan sebagai WPF `UserControl`. Integrasi sesi media Windows ada di `Media/`, pembacaan format lirik di `Lyrics/`, dan penyimpanan posisi serta file lirik di `Storage/`. Data pengguna tersimpan di `%LOCALAPPDATA%\Sela`.
 
