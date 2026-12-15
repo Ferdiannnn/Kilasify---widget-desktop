@@ -160,6 +160,11 @@
                             <ContextMenu>
                                 <MenuItem x:Name="AutoLyricsMenu" Header="Lirik otomatis (LRCLIB)" IsCheckable="True"
                                           Click="AutoLyrics_Click" />
+                                <MenuItem x:Name="LyricTimingMenu" Header="Sinkronisasi lirik">
+                                    <MenuItem Header="Majukan lirik 0,1 detik" Click="AdvanceLyrics_Click" />
+                                    <MenuItem Header="Mundurkan lirik 0,1 detik" Click="DelayLyrics_Click" />
+                                    <MenuItem Header="Reset sinkronisasi" Click="ResetLyricTiming_Click" />
+                                </MenuItem>
                                 <MenuItem Header="Kembalikan ke tengah atas" Click="Reset_Click" />
                                 <MenuItem Header="Sembunyikan ke tray" Click="Hide_Click" />
                                 <Separator />
@@ -226,16 +231,12 @@
                             <TextBlock x:Name="LyricsMessage" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                                        Text="Putar lagu di aplikasi Spotify untuk menampilkan liriknya." />
                             <StackPanel x:Name="SyncedLyrics" Visibility="Collapsed">
-                                <Grid MinHeight="23" ClipToBounds="True">
+                                <Grid x:Name="CurrentLyricRow" MinHeight="23" ClipToBounds="True">
                                     <TextBlock x:Name="CurrentOutgoingLine" Style="{StaticResource CurrentLyricText}" Foreground="{StaticResource Mint}"
                                                Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.IsOffscreenBehavior="Offscreen" />
                                     <ui:KaraokeText x:Name="CurrentLine" Style="{StaticResource CurrentLyricText}" />
                                 </Grid>
-                                <Grid MinHeight="17" Margin="0,3,0,0" ClipToBounds="True">
-                                    <TextBlock x:Name="NextOutgoingLine" Style="{StaticResource NextLyricText}"
-                                               Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.IsOffscreenBehavior="Offscreen" />
-                                    <TextBlock x:Name="NextLine" Style="{StaticResource NextLyricText}" />
-                                </Grid>
+                                <TextBlock x:Name="NextLine" Style="{StaticResource NextLyricText}" Visibility="Collapsed" />
                             </StackPanel>
                             <StackPanel x:Name="UnsyncedLyrics" Visibility="Collapsed">
                                 <TextBlock x:Name="UnsyncedNote" Style="{StaticResource MutedText}"

@@ -13,6 +13,7 @@ internal sealed record WidgetPosition(int Left, int Top);
 
 internal sealed class LocalData(string localAppData)
 {
+    public const int MaxLyricOffset = 5000;
     private const long MaxLyricsBytes = 1024 * 1024;
     private readonly string _directory = Path.Combine(localAppData, "Kilasify");
     private readonly string _legacyDirectory = Path.Combine(localAppData, "Sela");
@@ -87,6 +88,21 @@ internal sealed class LocalData(string localAppData)
 
     public void SaveAutomaticLyrics(bool enabled) => Write(AutomaticLyricsFile, JsonSerializer.Serialize(enabled));
 
+    public int LoadLyricOffset(Track track)
+    {
+        try
+        {
+            var offset = JsonSerializer.Deserialize<int>(File.ReadAllText(LyricOffsetFile(track)));
+            return Math.Clamp(offset, -MaxLyricOffset, MaxLyricOffset);
+        }
+        catch (Exception error) when (IsFileError(error) || error is JsonException)
+        {
+            return 0;
+        }
+    }
+
+    public void SaveLyricOffset(Track track, int offset) => Write(LyricOffsetFile(track), JsonSerializer.Serialize(offset));
+
     public TimedLyrics? LoadLyrics(Track track)
     {
         var path = LyricsFile(track);
@@ -106,11 +122,11 @@ internal sealed class LocalData(string localAppData)
 
     public static bool IsFileError(Exception error) => error is IOException or UnauthorizedAccessException;
 
-    private string LyricsFile(Track track)
-    {
-        var key = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(track)));
-        return Path.Combine(_directory, "lyrics", $"{key}.lrc");
-    }
+    private string LyricsFile(Track track) => Path.Combine(_directory, "lyrics", $"{TrackKey(track)}.lrc");
+
+    private string LyricOffsetFile(Track track) => Path.Combine(_directory, "lyric-offsets", $"{TrackKey(track)}.json");
+
+    private static string TrackKey(Track track) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(track)));
 
     private static string ReadLyrics(string path)
     {

@@ -5,7 +5,7 @@ using System.Windows.Media.Animation;
 
 namespace Kilasify.UI;
 
-internal sealed class LyricCrossfade(TextBlock incoming, TextBlock outgoing)
+internal sealed class LyricCrossfade(TextBlock outgoing)
 {
     private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(160));
     private DoubleAnimation? _fadeOut;
@@ -18,14 +18,14 @@ internal sealed class LyricCrossfade(TextBlock incoming, TextBlock outgoing)
     {
         if (text == _text)
         {
-            if (!animate && (incoming.HasAnimatedProperties || _fadeOut is not null))
-                Stop();
+            if (!animate && _fadeOut is not null)
+                ClearOutgoing();
             return;
         }
 
         var previousText = _text.Length > 0 ? _text : outgoing.Text;
-        var previousOpacity = _text.Length > 0 ? incoming.Opacity : outgoing.Opacity;
-        Stop();
+        var previousOpacity = _text.Length > 0 ? 1 : outgoing.Opacity;
+        ClearOutgoing();
         _text = text;
         if (!animate)
             return;
@@ -35,7 +35,8 @@ internal sealed class LyricCrossfade(TextBlock incoming, TextBlock outgoing)
             outgoing.Text = previousText;
             outgoing.Visibility = Visibility.Visible;
 
-            var fade = new DoubleAnimation(previousOpacity, 0, FadeDuration);
+            var opacity = text.Length == 0 ? previousOpacity : Math.Min(previousOpacity, 0.35);
+            var fade = new DoubleAnimation(opacity, 0, FadeDuration);
             _fadeOut = fade;
             fade.Completed += (_, _) =>
             {
@@ -47,18 +48,6 @@ internal sealed class LyricCrossfade(TextBlock incoming, TextBlock outgoing)
             };
             outgoing.BeginAnimation(UIElement.OpacityProperty, fade);
         }
-
-        if (text.Length > 0)
-            incoming.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.25, 1, FadeDuration)
-            {
-                FillBehavior = FillBehavior.Stop
-            });
-    }
-
-    private void Stop()
-    {
-        incoming.BeginAnimation(UIElement.OpacityProperty, null);
-        ClearOutgoing();
     }
 
     private void ClearOutgoing()

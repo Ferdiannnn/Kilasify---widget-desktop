@@ -17,11 +17,13 @@ internal sealed class LyricCue(LyricLine[] lines, TimeSpan start)
     public string Text { get; } = string.Join("\n", lines.Select(line => line.Text));
 }
 
-internal readonly record struct LyricFrame(LyricCue? Current, LyricCue? Next);
+internal readonly record struct LyricFrame(LyricCue? Current, LyricCue? Next, TimeSpan? CurrentBoundary);
 
 internal sealed class TimedLyrics
 {
+    private static readonly TimeSpan ShortGap = TimeSpan.FromMilliseconds(200);
     private readonly LyricCue[] _cues;
+    private readonly LyricCue[] _textCues;
 
     public TimedLyrics(IEnumerable<LyricLine> lines)
     {
@@ -29,6 +31,7 @@ internal sealed class TimedLyrics
             .Select(group => new LyricCue(group.Where(line => line.Text.Length > 0)
                 .DistinctBy(line => line.Text).ToArray(), group.Key))
             .ToArray();
+        _textCues = _cues.Where(cue => cue.Lines.Count > 0).ToArray();
         Text = string.Join("\n", _cues.Select(cue => cue.Text));
     }
 
@@ -36,20 +39,39 @@ internal sealed class TimedLyrics
 
     public LyricFrame At(TimeSpan position)
     {
+        var nextIndex = FindAfter(_cues, position);
+        var textIndex = FindAfter(_textCues, position);
+        var next = textIndex < _textCues.Length ? _textCues[textIndex] : null;
+        var boundary = nextIndex < _cues.Length ? _cues[nextIndex].Start : (TimeSpan?)null;
+        var current = nextIndex > 0 ? _cues[nextIndex - 1] : null;
+        if (current is { Lines.Count: > 0 } && (current.End is not { } end || position < end))
+            return new LyricFrame(current, next, boundary);
+
+        if (next is not null && textIndex > 0 && next.Start - position <= ShortGap)
+        {
+            var previous = _textCues[textIndex - 1];
+            var marker = _cues[FindAfter(_cues, previous.Start)].Start;
+            var previousEnd = previous.End is { } explicitEnd && explicitEnd < marker ? explicitEnd : marker;
+            if (next.Start - previousEnd <= ShortGap)
+                return new LyricFrame(previous, next, marker);
+        }
+
+        return new LyricFrame(null, next, null);
+    }
+
+    private static int FindAfter(LyricCue[] cues, TimeSpan position)
+    {
         var low = 0;
-        var high = _cues.Length;
+        var high = cues.Length;
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (_cues[middle].Start <= position)
+            if (cues[middle].Start <= position)
                 low = middle + 1;
             else
                 high = middle;
         }
 
-        var current = low == 0 ? null : _cues[low - 1];
-        if (current?.End is { } end && position >= end)
-            current = null;
-        return new LyricFrame(current, low == _cues.Length ? null : _cues[low]);
+        return low;
     }
 }

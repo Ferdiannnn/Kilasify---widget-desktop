@@ -25,6 +25,8 @@ Tutup Sela lewat tray, lalu jalankan installer terbaru. Installer mengganti pint
 3. Jika lirik bertanda waktu tersedia, baris yang sedang dinyanyikan muncul otomatis di bawah jam. Warna hijau bergerak mengikuti posisi putar. Kilasify memakai penanda waktu per kata dari LRCLIB atau Enhanced LRC jika tersedia. Untuk LRC biasa, waktu sorotan kata diperkirakan dari penanda waktu baris. Klik panah untuk melihat baris berikutnya dan tombol pemutaran. Jika posisi putar atau penanda waktu belum tersedia, lirik bisa dibaca dan digulir di panel.
 4. Gunakan **Impor .lrc** untuk memakai file lirik pilihan sendiri. Lirik yang diimpor disimpan per lagu dan tampil lebih dulu ketika lagu itu diputar lagi.
 
+Jika lirik terasa terlambat atau terlalu cepat, buka **⋯ → Sinkronisasi lirik**. Pilih **Majukan lirik** atau **Mundurkan lirik** dalam langkah 0,1 detik. Kilasify mengingat penyesuaian untuk lagu itu.
+
 Menu **⋯** dan ikon Kilasify di tray Windows menyediakan opsi untuk mengembalikan posisi ke tengah atas, menyembunyikan, dan menutup widget. Klik ikon tray untuk menampilkan widget kembali.
 
 Pencarian otomatis aktif saat widget terlihat. Kilasify mengirim judul, artis, serta album dan durasi yang tersedia ke LRCLIB untuk mencari versi lagu yang sesuai. Hasil pencarian diingat selama Kilasify berjalan. Untuk mematikan pencarian, hapus centang **Lirik otomatis (LRCLIB)** di menu **⋯**. [Dokumentasi LRCLIB](https://lrclib.net/docs)

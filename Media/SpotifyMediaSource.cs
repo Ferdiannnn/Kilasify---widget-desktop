@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -30,33 +31,41 @@ internal sealed record Playback(
 
 internal enum PlaybackAction { Previous, PlayPause, Next }
 
-internal sealed class SpotifyMediaSource
+internal sealed class SpotifyMediaSource : IDisposable
 {
+    private readonly PlaybackClock _clock = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
     private Track? _coverTrack;
     private BitmapSource? _cover;
     private DateTimeOffset _retryCoverAt;
+    private bool _disposed;
+
+    public event Action? Changed;
 
     public async Task<Playback?> ReadAsync()
     {
         try
         {
-            _manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            var current = _manager.GetCurrentSession();
-            var session = IsSpotify(current) ? current : _manager.GetSessions().FirstOrDefault(IsSpotify);
-            if (session is null)
+            if (_manager is null)
             {
-                ClearSession();
-                return null;
+                var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+                if (_disposed)
+                    return null;
+
+                _manager = manager;
+                _manager.SessionsChanged += OnSessionChanged;
             }
 
-            var media = await session.TryGetMediaPropertiesAsync();
-            if (media is null || string.IsNullOrWhiteSpace(media.Title))
-            {
-                ClearSession();
+            var current = _manager.GetCurrentSession();
+            var session = IsSpotify(current) ? current : _manager.GetSessions().FirstOrDefault(IsSpotify);
+            SetSession(session);
+            if (session is null)
                 return null;
-            }
+
+            var media = await session.TryGetMediaPropertiesAsync();
+            if (_disposed || media is null || string.IsNullOrWhiteSpace(media.Title))
+                return null;
 
             var info = session.GetPlaybackInfo();
             var timeline = session.GetTimelineProperties();
@@ -79,18 +88,17 @@ internal sealed class SpotifyMediaSource
             if (_cover is null && now >= _retryCoverAt && media.Thumbnail is { } thumbnail)
             {
                 _retryCoverAt = now.AddSeconds(5);
-                _cover = await ReadCoverAsync(thumbnail);
+                _ = LoadCoverAsync(track, thumbnail);
             }
 
-            _session = session;
-            return new Playback(track, _cover, isPlaying,
+            var sample = new Playback(track, _cover, isPlaying,
                 controls.IsPlayPauseToggleEnabled || (isPlaying ? controls.IsPauseEnabled : controls.IsPlayEnabled),
                 controls.IsPreviousEnabled, controls.IsNextEnabled, position, duration, timeline.LastUpdatedTime, rate);
+            return _clock.Update(sample, now);
         }
         catch (Exception error) when (IsMediaError(error))
         {
-            _manager = null;
-            ClearSession();
+            ResetSessions();
             throw;
         }
     }
@@ -134,11 +142,68 @@ internal sealed class SpotifyMediaSource
             || id.EndsWith("Spotify.exe", StringComparison.OrdinalIgnoreCase));
     }
 
-    private void ClearSession()
+    private void OnSessionChanged(object sender, object args) => Changed?.Invoke();
+
+    private void SetSession(GlobalSystemMediaTransportControlsSession? session)
     {
-        _session = null;
+        if (ReferenceEquals(_session, session))
+            return;
+
+        try
+        {
+            if (_session is { } previous)
+            {
+                previous.TimelinePropertiesChanged -= OnSessionChanged;
+                previous.PlaybackInfoChanged -= OnSessionChanged;
+                previous.MediaPropertiesChanged -= OnSessionChanged;
+            }
+        }
+        catch (Exception error) when (IsMediaError(error))
+        {
+            Debug.WriteLine(error);
+        }
+
+        _session = session;
+        _clock.Reset();
         _coverTrack = null;
         _cover = null;
+        if (session is not null)
+        {
+            session.TimelinePropertiesChanged += OnSessionChanged;
+            session.PlaybackInfoChanged += OnSessionChanged;
+            session.MediaPropertiesChanged += OnSessionChanged;
+        }
+    }
+
+    private void ResetSessions()
+    {
+        SetSession(null);
+        try
+        {
+            if (_manager is not null)
+                _manager.SessionsChanged -= OnSessionChanged;
+        }
+        catch (Exception error) when (IsMediaError(error))
+        {
+            Debug.WriteLine(error);
+        }
+        _manager = null;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        ResetSessions();
+    }
+
+    private async Task LoadCoverAsync(Track track, IRandomAccessStreamReference thumbnail)
+    {
+        var cover = await ReadCoverAsync(thumbnail);
+        if (!_disposed && track == _coverTrack && cover is not null)
+        {
+            _cover = cover;
+            Changed?.Invoke();
+        }
     }
 
     private static async Task<BitmapSource?> ReadCoverAsync(IRandomAccessStreamReference thumbnail)

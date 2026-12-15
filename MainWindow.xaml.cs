@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -28,9 +29,8 @@ public partial class MainWindow : Window
     private readonly WindowPlacement _placement;
     private readonly LyricCrossfade _compactLyricFade;
     private readonly LyricCrossfade _currentLyricFade;
-    private readonly LyricCrossfade _nextLyricFade;
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly DispatcherTimer _mediaTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _mediaTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private Forms.NotifyIcon? _tray;
     private Forms.ContextMenuStrip? _trayMenu;
     private DrawingIcon? _trayIcon;
@@ -38,12 +38,15 @@ public partial class MainWindow : Window
     private TimedLyrics? _localLyrics;
     private TimedLyrics? _renderedLyrics;
     private TimeSpan? _renderedPosition;
+    private int _lyricOffset;
     private bool _renderedExpanded;
     private bool _renderingKaraoke;
     private string? _lyricsError;
     private bool _automaticLyricsEnabled;
     private bool _mediaUnavailable;
     private bool _reading;
+    private bool _mediaRefreshPending;
+    private int _mediaRefreshQueued;
     private bool _controlling;
     private bool _placementQueued;
     private bool _dragging;
@@ -53,10 +56,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _placement = new WindowPlacement(this);
-        _compactLyricFade = new LyricCrossfade(CompactLyricLine, CompactOutgoingLine);
-        _currentLyricFade = new LyricCrossfade(CurrentLine, CurrentOutgoingLine);
-        _nextLyricFade = new LyricCrossfade(NextLine, NextOutgoingLine);
+        _compactLyricFade = new LyricCrossfade(CompactOutgoingLine);
+        _currentLyricFade = new LyricCrossfade(CurrentOutgoingLine);
         _compactLyricFade.FadeOutFinished += UpdateCompactLyricsVisibility;
+        _currentLyricFade.FadeOutFinished += UpdateExpandedLyricsVisibility;
         _automaticLyrics.Changed += UpdateDisplay;
         _displayTimer.Tick += (_, _) => UpdateDisplay();
         _mediaTimer.Tick += async (_, _) => await RefreshPlaybackAsync();
@@ -79,6 +82,7 @@ public partial class MainWindow : Window
         CreateTray();
         SizeChanged += (_, _) => KeepVisibleAfterLayout();
         SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
+        _spotify.Changed += QueuePlaybackRefresh;
         _displayTimer.Start();
         _mediaTimer.Start();
         _ = RefreshPlaybackAsync();
@@ -92,6 +96,8 @@ public partial class MainWindow : Window
         _displayTimer.Stop();
         SetKaraokeRendering(false);
         _mediaTimer.Stop();
+        _spotify.Changed -= QueuePlaybackRefresh;
+        _spotify.Dispose();
         SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
         _tray?.Dispose();
         _trayMenu?.Dispose();
@@ -128,11 +134,30 @@ public partial class MainWindow : Window
         };
     }
 
-    private async Task RefreshPlaybackAsync()
+    private void QueuePlaybackRefresh()
     {
-        if (_reading || _controlling || _closed)
+        if (Interlocked.Exchange(ref _mediaRefreshQueued, 1) != 0)
             return;
 
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)(() =>
+        {
+            Interlocked.Exchange(ref _mediaRefreshQueued, 0);
+            _ = RefreshPlaybackAsync();
+        }));
+    }
+
+    private async Task RefreshPlaybackAsync()
+    {
+        if (_closed)
+            return;
+
+        if (_reading || _controlling)
+        {
+            _mediaRefreshPending = true;
+            return;
+        }
+
+        _mediaRefreshPending = false;
         _reading = true;
         try
         {
@@ -149,6 +174,8 @@ public partial class MainWindow : Window
         finally
         {
             _reading = false;
+            if (_mediaRefreshPending && !_closed)
+                QueuePlaybackRefresh();
         }
     }
 
@@ -185,6 +212,7 @@ public partial class MainWindow : Window
     {
         _localLyrics = null;
         _lyricsError = null;
+        _lyricOffset = track is null ? 0 : _data.LoadLyricOffset(track);
         if (track is null)
             return;
 
@@ -260,33 +288,42 @@ public partial class MainWindow : Window
 
     private void RenderKaraoke(TimedLyrics? lyrics, TimeSpan? position)
     {
-        var elapsed = position ?? TimeSpan.Zero;
+        var elapsed = (position ?? TimeSpan.Zero) + TimeSpan.FromMilliseconds(_lyricOffset);
         var frame = position.HasValue && lyrics is not null ? lyrics.At(elapsed) : default;
         var expanded = Details.Visibility == Visibility.Visible;
         var animate = _renderingKaraoke && SystemParameters.ClientAreaAnimation && expanded == _renderedExpanded
             && lyrics is not null && ReferenceEquals(lyrics, _renderedLyrics) && position.HasValue
             && _renderedPosition is { } previous && elapsed >= previous && elapsed - previous <= TimeSpan.FromMilliseconds(250);
         _renderedLyrics = lyrics;
-        _renderedPosition = position;
+        _renderedPosition = position.HasValue ? elapsed : null;
         _renderedExpanded = expanded;
 
         var compactCue = !expanded && frame.Current?.Lines.Count > 0 ? frame.Current : null;
         var duration = _playback?.Duration;
         _compactLyricFade.Show(compactCue?.Lines[0].Text ?? "", animate && !expanded);
-        CompactLyricLine.Show(compactCue, frame.Next?.Start, duration, elapsed);
+        CompactLyricLine.Show(compactCue, frame.CurrentBoundary, duration, elapsed);
         UpdateCompactLyricsVisibility();
         if (!expanded)
             return;
 
         _currentLyricFade.Show(frame.Current?.Text ?? "", animate);
-        CurrentLine.Show(frame.Current, frame.Next?.Start, duration, elapsed);
+        CurrentLine.Show(frame.Current, frame.CurrentBoundary, duration, elapsed);
         var next = frame.Next?.Text ?? "";
-        _nextLyricFade.Show(next, animate);
-        NextLine.Text = next;
+        if (NextLine.Text != next)
+            NextLine.Text = next;
+        UpdateExpandedLyricsVisibility();
     }
 
     private void UpdateCompactLyricsVisibility() => CompactLyrics.Visibility =
         Details.Visibility != Visibility.Visible && _compactLyricFade.HasText ? Visibility.Visible : Visibility.Collapsed;
+
+    private void UpdateExpandedLyricsVisibility()
+    {
+        var showCurrent = _currentLyricFade.HasText;
+        CurrentLyricRow.Visibility = showCurrent ? Visibility.Visible : Visibility.Collapsed;
+        NextLine.Visibility = NextLine.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NextLine.Margin = showCurrent ? new Thickness(0, 3, 0, 0) : new Thickness(0);
+    }
 
     private string LyricsStatusMessage()
     {
@@ -454,10 +491,43 @@ public partial class MainWindow : Window
     {
         var menu = MenuButton.ContextMenu;
         AutoLyricsMenu.IsChecked = _automaticLyricsEnabled;
+        UpdateLyricTimingMenu();
         menu.PlacementTarget = MenuButton;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
     }
+
+    private void UpdateLyricTimingMenu()
+    {
+        LyricTimingMenu.IsEnabled = TimedLyrics is not null && _playback?.Position is not null;
+        LyricTimingMenu.Header = _lyricOffset == 0 ? "Sinkronisasi lirik"
+            : $"Sinkronisasi lirik ({(_lyricOffset / 1000.0).ToString("+0.0;-0.0", Indonesian)} dtk)";
+    }
+
+    private void SetLyricOffset(int offset)
+    {
+        if (_playback?.Track is not { } track)
+            return;
+
+        _lyricOffset = Math.Clamp(offset, -LocalData.MaxLyricOffset, LocalData.MaxLyricOffset);
+        try
+        {
+            _data.SaveLyricOffset(track, _lyricOffset);
+        }
+        catch (Exception error) when (LocalData.IsFileError(error))
+        {
+            Debug.WriteLine(error);
+            _tray?.ShowBalloonTip(3000, "Kilasify", "Sinkronisasi lirik gagal disimpan.", Forms.ToolTipIcon.Warning);
+        }
+
+        _renderedPosition = null;
+        UpdateLyricTimingMenu();
+        UpdateDisplay();
+    }
+
+    private void AdvanceLyrics_Click(object sender, RoutedEventArgs e) => SetLyricOffset(_lyricOffset + 100);
+    private void DelayLyrics_Click(object sender, RoutedEventArgs e) => SetLyricOffset(_lyricOffset - 100);
+    private void ResetLyricTiming_Click(object sender, RoutedEventArgs e) => SetLyricOffset(0);
 
     private void AutoLyrics_Click(object sender, RoutedEventArgs e)
     {
