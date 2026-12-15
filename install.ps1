@@ -2,7 +2,8 @@
 param(
     [string]$SourceExe,
     [string]$InstallDirectory = (Join-Path $env:LOCALAPPDATA 'Programs\Sela'),
-    [string]$ShortcutDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)
+    [string]$ShortcutDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs),
+    [string]$StartupDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::Startup, [Environment+SpecialFolderOption]::DoNotVerify)
 )
 
 Set-StrictMode -Version Latest
@@ -104,14 +105,16 @@ if (!$installed -or (Get-Sha256 $target) -ne $expectedHash) {
     }
 }
 
-$programs = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ShortcutDirectory)
-[void][IO.Directory]::CreateDirectory($programs)
 $shell = New-Object -ComObject WScript.Shell
-$shortcut = $shell.CreateShortcut((Join-Path $programs 'Sela.lnk'))
-$shortcut.TargetPath = $target
-$shortcut.WorkingDirectory = $installPath
-$shortcut.Description = 'Sela - widget desktop Windows'
-$shortcut.Save()
+foreach ($directory in @($ShortcutDirectory, $StartupDirectory)) {
+    $shortcutPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($directory)
+    [void][IO.Directory]::CreateDirectory($shortcutPath)
+    $shortcut = $shell.CreateShortcut((Join-Path $shortcutPath 'Sela.lnk'))
+    $shortcut.TargetPath = $target
+    $shortcut.WorkingDirectory = $installPath
+    $shortcut.Description = 'Sela - widget desktop Windows'
+    $shortcut.Save()
+}
 
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($target).ProductVersion
-Write-Host "Sela $version terpasang. Buka Sela dari Start Menu."
+Write-Host "Sela $version terpasang. Buka dari Start Menu. Sela juga akan terbuka otomatis saat kamu masuk Windows."

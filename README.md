@@ -10,7 +10,9 @@ Salin baris ini ke PowerShell atau CMD.
 powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/Ferdiannnn/dynamicisland/main/install.ps1')))"
 ```
 
-Installer mengambil `Sela.exe` dari rilis stabil terbaru, memeriksa checksum yang diberikan GitHub, lalu memasangnya ke `%LOCALAPPDATA%\Programs\Sela` tanpa akses admin. Buka **Sela** dari Start Menu. Untuk memperbarui, tutup Sela lewat tray dan jalankan perintah yang sama. Pengaturan dan file lirik tetap tersimpan di profil pengguna.
+Installer mengambil `Sela.exe` dari rilis stabil terbaru, memeriksa checksum yang diberikan GitHub, lalu memasangnya ke `%LOCALAPPDATA%\Programs\Sela` tanpa akses admin. Sela muncul di Start Menu dan terbuka otomatis saat akun Windows yang memasangnya masuk. Untuk memperbarui, tutup Sela lewat tray dan jalankan perintah yang sama. Instalasi lama juga bisa menjalankan ulang perintah ini untuk menambahkan pintasan Startup. Jika file yang terpasang sudah sesuai dengan rilis terbaru, installer cukup menyiapkan pintasannya. Pengaturan dan file lirik tetap tersimpan di profil pengguna.
+
+Untuk mematikan buka otomatis, nonaktifkan Sela dari **Settings > Apps > Startup** atau hapus pintasan `Sela.lnk` di folder `shell:startup`. [Panduan Startup Windows](https://support.microsoft.com/en-gb/windows/experience/startup-boot/configure-startup-applications-in-windows)
 
 Perintah online tersedia setelah `install.ps1` ada di cabang `main` dan `Sela.exe` diunggah sebagai aset [GitHub Release](https://github.com/Ferdiannnn/dynamicisland/releases). Dari salinan proyek, executable hasil build juga bisa dipasang langsung dengan perintah berikut di PowerShell atau CMD.
 
