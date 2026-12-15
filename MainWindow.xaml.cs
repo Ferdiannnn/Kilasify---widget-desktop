@@ -26,14 +26,20 @@ public partial class MainWindow : Window
     private readonly AutomaticLyrics _automaticLyrics = new(new LrclibClient());
     private readonly LocalData _data = new();
     private readonly WindowPlacement _placement;
+    private readonly LyricCrossfade _compactLyricFade;
+    private readonly LyricCrossfade _currentLyricFade;
+    private readonly LyricCrossfade _nextLyricFade;
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly DispatcherTimer _karaokeTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly DispatcherTimer _mediaTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Forms.NotifyIcon? _tray;
     private Forms.ContextMenuStrip? _trayMenu;
     private DrawingIcon? _trayIcon;
     private Playback? _playback;
     private TimedLyrics? _localLyrics;
+    private TimedLyrics? _renderedLyrics;
+    private TimeSpan? _renderedPosition;
+    private bool _renderedExpanded;
+    private bool _renderingKaraoke;
     private string? _lyricsError;
     private bool _automaticLyricsEnabled;
     private bool _mediaUnavailable;
@@ -47,9 +53,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _placement = new WindowPlacement(this);
+        _compactLyricFade = new LyricCrossfade(CompactLyricLine, CompactOutgoingLine);
+        _currentLyricFade = new LyricCrossfade(CurrentLine, CurrentOutgoingLine);
+        _nextLyricFade = new LyricCrossfade(NextLine, NextOutgoingLine);
+        _compactLyricFade.FadeOutFinished += UpdateCompactLyricsVisibility;
         _automaticLyrics.Changed += UpdateDisplay;
         _displayTimer.Tick += (_, _) => UpdateDisplay();
-        _karaokeTimer.Tick += (_, _) => RenderKaraoke(TimedLyrics, _playback?.PositionAt(DateTimeOffset.Now));
         _mediaTimer.Tick += async (_, _) => await RefreshPlaybackAsync();
         IsVisibleChanged += (_, _) =>
         {
@@ -81,7 +90,7 @@ public partial class MainWindow : Window
         _automaticLyrics.Changed -= UpdateDisplay;
         _automaticLyrics.Update(null);
         _displayTimer.Stop();
-        _karaokeTimer.Stop();
+        SetKaraokeRendering(false);
         _mediaTimer.Stop();
         SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
         _tray?.Dispose();
@@ -205,10 +214,7 @@ public partial class MainWindow : Window
         DateText.Text = now.ToString("ddd, d MMM yyyy", Indonesian);
         var position = _playback?.PositionAt(now);
         var timedLyrics = TimedLyrics;
-        if (!_closed && IsVisible && _playback?.IsPlaying == true && timedLyrics is not null && position.HasValue)
-            _karaokeTimer.Start();
-        else
-            _karaokeTimer.Stop();
+        SetKaraokeRendering(!_closed && IsVisible && _playback?.IsPlaying == true && timedLyrics is not null && position.HasValue);
 
         RenderKaraoke(timedLyrics, position);
         if (Details.Visibility != Visibility.Visible)
@@ -237,23 +243,50 @@ public partial class MainWindow : Window
         UnsyncedNote.Text = timedLyrics is null ? "Lirik ini tersedia tanpa penanda waktu." : "Menunggu posisi putar dari Spotify.";
     }
 
+    private void SetKaraokeRendering(bool active)
+    {
+        if (active == _renderingKaraoke)
+            return;
+
+        _renderingKaraoke = active;
+        if (active)
+            CompositionTarget.Rendering += OnKaraokeFrame;
+        else
+            CompositionTarget.Rendering -= OnKaraokeFrame;
+    }
+
+    private void OnKaraokeFrame(object? sender, EventArgs e) =>
+        RenderKaraoke(TimedLyrics, _playback?.PositionAt(DateTimeOffset.UtcNow));
+
     private void RenderKaraoke(TimedLyrics? lyrics, TimeSpan? position)
     {
         var elapsed = position ?? TimeSpan.Zero;
         var frame = position.HasValue && lyrics is not null ? lyrics.At(elapsed) : default;
         var expanded = Details.Visibility == Visibility.Visible;
+        var animate = _renderingKaraoke && SystemParameters.ClientAreaAnimation && expanded == _renderedExpanded
+            && lyrics is not null && ReferenceEquals(lyrics, _renderedLyrics) && position.HasValue
+            && _renderedPosition is { } previous && elapsed >= previous && elapsed - previous <= TimeSpan.FromMilliseconds(250);
+        _renderedLyrics = lyrics;
+        _renderedPosition = position;
+        _renderedExpanded = expanded;
+
         var compactCue = !expanded && frame.Current?.Lines.Count > 0 ? frame.Current : null;
         var duration = _playback?.Duration;
-        CompactLyrics.Visibility = compactCue is not null ? Visibility.Visible : Visibility.Collapsed;
+        _compactLyricFade.Show(compactCue?.Lines[0].Text ?? "", animate && !expanded);
         CompactLyricLine.Show(compactCue, frame.Next?.Start, duration, elapsed);
+        UpdateCompactLyricsVisibility();
         if (!expanded)
             return;
 
+        _currentLyricFade.Show(frame.Current?.Text ?? "", animate);
         CurrentLine.Show(frame.Current, frame.Next?.Start, duration, elapsed);
         var next = frame.Next?.Text ?? "";
+        _nextLyricFade.Show(next, animate);
         NextLine.Text = next;
-        NextLine.Visibility = next.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void UpdateCompactLyricsVisibility() => CompactLyrics.Visibility =
+        Details.Visibility != Visibility.Visible && _compactLyricFade.HasText ? Visibility.Visible : Visibility.Collapsed;
 
     private string LyricsStatusMessage()
     {

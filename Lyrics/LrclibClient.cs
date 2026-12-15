@@ -184,7 +184,7 @@ internal sealed class LrclibClient(HttpClient? client = null)
     private static string CreateUserAgent()
     {
         var assembly = typeof(LrclibClient).Assembly;
-        var name = $"Kilasify/{assembly.GetName().Version?.ToString(3) ?? "0.4.0"}";
+        var name = $"Kilasify/{assembly.GetName().Version?.ToString(3) ?? "0.4.1"}";
         var contact = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == "LrclibContact")?.Value;
         return string.IsNullOrWhiteSpace(contact) ? name : $"{name} (+{contact})";

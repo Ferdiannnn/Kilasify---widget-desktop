@@ -26,6 +26,21 @@
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="FontSize" Value="11" />
         </Style>
+        <Style x:Key="CompactLyricText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="CurrentLyricText" TargetType="TextBlock" BasedOn="{StaticResource CompactLyricText}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="MaxHeight" Value="72" />
+        </Style>
+        <Style x:Key="NextLyricText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="MaxHeight" Value="42" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
         <Style x:Key="WidgetButton" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
             <Setter Property="Background" Value="#24302C" />
@@ -156,8 +171,11 @@
 
                 <Border x:Name="CompactLyrics" Visibility="Collapsed" Margin="16,-5,16,12"
                         Padding="10,5" CornerRadius="9" Background="#101815">
-                    <ui:KaraokeText x:Name="CompactLyricLine" Style="{StaticResource {x:Type TextBlock}}"
-                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <Grid MinHeight="17" ClipToBounds="True">
+                        <TextBlock x:Name="CompactOutgoingLine" Style="{StaticResource CompactLyricText}" Foreground="{StaticResource Mint}"
+                                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.IsOffscreenBehavior="Offscreen" />
+                        <ui:KaraokeText x:Name="CompactLyricLine" Style="{StaticResource CompactLyricText}" />
+                    </Grid>
                 </Border>
 
                 <StackPanel x:Name="Details" Visibility="Collapsed" Margin="16,0,16,16">
@@ -208,11 +226,16 @@
                             <TextBlock x:Name="LyricsMessage" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                                        Text="Putar lagu di aplikasi Spotify untuk menampilkan liriknya." />
                             <StackPanel x:Name="SyncedLyrics" Visibility="Collapsed">
-                                <ui:KaraokeText x:Name="CurrentLine" Style="{StaticResource {x:Type TextBlock}}"
-                                                TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold"
-                                                MaxHeight="72" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="NextLine" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
-                                           Margin="0,3,0,0" MaxHeight="42" TextTrimming="CharacterEllipsis" />
+                                <Grid MinHeight="23" ClipToBounds="True">
+                                    <TextBlock x:Name="CurrentOutgoingLine" Style="{StaticResource CurrentLyricText}" Foreground="{StaticResource Mint}"
+                                               Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.IsOffscreenBehavior="Offscreen" />
+                                    <ui:KaraokeText x:Name="CurrentLine" Style="{StaticResource CurrentLyricText}" />
+                                </Grid>
+                                <Grid MinHeight="17" Margin="0,3,0,0" ClipToBounds="True">
+                                    <TextBlock x:Name="NextOutgoingLine" Style="{StaticResource NextLyricText}"
+                                               Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.IsOffscreenBehavior="Offscreen" />
+                                    <TextBlock x:Name="NextLine" Style="{StaticResource NextLyricText}" />
+                                </Grid>
                             </StackPanel>
                             <StackPanel x:Name="UnsyncedLyrics" Visibility="Collapsed">
                                 <TextBlock x:Name="UnsyncedNote" Style="{StaticResource MutedText}"
