@@ -14,12 +14,6 @@ Installer mengambil `Kilasify.exe` dari rilis stabil terbaru, memeriksa checksum
 
 Untuk mematikan buka otomatis, nonaktifkan Kilasify dari **Settings > Apps > Startup** atau hapus pintasan `Kilasify.lnk` di folder `shell:startup`. [Panduan Startup Windows](https://support.microsoft.com/en-gb/windows/experience/startup-boot/configure-startup-applications-in-windows)
 
-Perintah online tersedia setelah `install.ps1` yang diperbarui ada di cabang `main` dan `Kilasify.exe` sudah tersedia di [rilis stabil terbaru](https://github.com/Ferdiannnn/dynamicisland/releases/latest). Dari salinan proyek, executable hasil build juga bisa dipasang langsung dengan perintah berikut di PowerShell atau CMD.
-
-```text
-powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Get-Content -Raw -LiteralPath '.\install.ps1'))) -SourceExe '.\bin\publish\win-x64\Kilasify.exe'"
-```
-
 ### Beralih dari Sela
 
 Tutup Sela lewat tray, lalu jalankan installer terbaru. Installer mengganti pintasan Sela di Start Menu dan Startup dengan pintasan Kilasify. Saat pertama kali dibuka, Kilasify menyalin posisi widget, pengaturan lirik otomatis, dan lirik impor dari profil Sela ke `%LOCALAPPDATA%\Kilasify`.
