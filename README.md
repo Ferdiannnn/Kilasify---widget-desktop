@@ -7,7 +7,7 @@ Kilasify adalah widget desktop untuk Windows 10 (versi 2004 atau lebih baru) dan
 Salin baris ini ke PowerShell atau CMD.
 
 ```text
-powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/Ferdiannnn/dynamicisland/main/install.ps1')))"
+powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/Ferdiannnn/Kilasify---widget-desktop/main/install.ps1')))"
 ```
 
 Installer mengambil `Kilasify.exe` dari rilis stabil terbaru, memeriksa checksum yang diberikan GitHub, lalu memasangnya ke `%LOCALAPPDATA%\Programs\Kilasify` tanpa akses admin. Kilasify muncul di Start Menu dan terbuka otomatis saat kamu masuk Windows. Untuk memperbarui, tutup widget lewat tray dan jalankan perintah yang sama.

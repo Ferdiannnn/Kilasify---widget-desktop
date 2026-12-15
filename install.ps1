@@ -28,7 +28,7 @@ if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64
     throw 'Installer Kilasify ini memerlukan Windows x64.'
 }
 
-$repository = 'Ferdiannnn/dynamicisland'
+$repository = 'Ferdiannnn/Kilasify---widget-desktop'
 $executableName = 'Kilasify.exe'
 $assetUri = $null
 
