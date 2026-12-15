@@ -1,6 +1,7 @@
 <Window x:Class="Sela.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Sela.UI"
         Title="Sela" Icon="Assets/Sela.ico" Language="id-ID" Width="464" SizeToContent="Height"
         Background="Transparent" AllowsTransparency="True" WindowStyle="None"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
@@ -155,8 +156,8 @@
 
                 <Border x:Name="CompactLyrics" Visibility="Collapsed" Margin="16,-5,16,12"
                         Padding="10,5" CornerRadius="9" Background="#101815">
-                    <TextBlock x:Name="CompactLyricLine" Foreground="{StaticResource Mint}" FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" />
+                    <ui:KaraokeText x:Name="CompactLyricLine" Style="{StaticResource {x:Type TextBlock}}"
+                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 </Border>
 
                 <StackPanel x:Name="Details" Visibility="Collapsed" Margin="16,0,16,16">
@@ -207,8 +208,9 @@
                             <TextBlock x:Name="LyricsMessage" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                                        Text="Putar lagu di aplikasi Spotify untuk menampilkan liriknya." />
                             <StackPanel x:Name="SyncedLyrics" Visibility="Collapsed">
-                                <TextBlock x:Name="CurrentLine" TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold"
-                                           Foreground="{StaticResource Mint}" MaxHeight="72" TextTrimming="CharacterEllipsis" />
+                                <ui:KaraokeText x:Name="CurrentLine" Style="{StaticResource {x:Type TextBlock}}"
+                                                TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold"
+                                                MaxHeight="72" TextTrimming="CharacterEllipsis" />
                                 <TextBlock x:Name="NextLine" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
                                            Margin="0,3,0,0" MaxHeight="42" TextTrimming="CharacterEllipsis" />
                             </StackPanel>

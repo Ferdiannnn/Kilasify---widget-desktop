@@ -47,13 +47,13 @@ internal sealed class LocalData
 
     public void SaveAutomaticLyrics(bool enabled) => Write(AutomaticLyricsFile, JsonSerializer.Serialize(enabled));
 
-    public LrcLyrics? LoadLyrics(Track track)
+    public TimedLyrics? LoadLyrics(Track track)
     {
         var path = LyricsFile(track);
         return File.Exists(path) ? LrcLyrics.Parse(ReadLyrics(path)) : null;
     }
 
-    public LrcLyrics ImportLyrics(Track track, string sourcePath)
+    public TimedLyrics ImportLyrics(Track track, string sourcePath)
     {
         var content = ReadLyrics(sourcePath);
         if (Encoding.UTF8.GetByteCount(content) > MaxLyricsBytes)

@@ -22,7 +22,7 @@ powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Get-Content -Raw -
 
 1. Buka **Sela** dari Start Menu atau jalankan `Sela.exe`. Geser bagian jam atau pegangan kecil di atas widget untuk memindahkannya. Posisi terakhir akan dipakai saat Sela dibuka kembali.
 2. Putar lagu di aplikasi desktop Spotify. Sela membaca sesi media Windows, lalu menampilkan judul, artis, dan sampul yang dikirim Spotify.
-3. Jika lirik bertanda waktu tersedia, baris yang sedang dinyanyikan muncul otomatis di bawah jam. Klik panah untuk melihat baris berikutnya dan tombol pemutaran. Jika Windows belum memberi posisi putar, atau LRCLIB hanya punya lirik tanpa penanda waktu, teks bisa dibaca dan digulir di panel.
+3. Jika lirik bertanda waktu tersedia, baris yang sedang dinyanyikan muncul otomatis di bawah jam. Warna hijau bergerak mengikuti posisi putar. Sela memakai penanda waktu per kata dari LRCLIB atau Enhanced LRC jika tersedia. Untuk LRC biasa, waktu sorotan kata diperkirakan dari penanda waktu baris. Klik panah untuk melihat baris berikutnya dan tombol pemutaran. Jika posisi putar atau penanda waktu belum tersedia, lirik bisa dibaca dan digulir di panel.
 4. Gunakan **Impor .lrc** untuk memakai file lirik pilihan sendiri. Lirik yang diimpor disimpan per lagu dan tampil lebih dulu ketika lagu itu diputar lagi.
 
 Menu **⋯** dan ikon Sela di tray Windows menyediakan opsi untuk mengembalikan posisi ke tengah atas, menyembunyikan, dan menutup widget. Klik ikon tray untuk menampilkan widget kembali.

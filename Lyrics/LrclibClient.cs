@@ -24,7 +24,7 @@ internal sealed record LyricsQuery(Track Track, int? DurationSeconds)
     }
 }
 
-internal sealed record OnlineLyric(LrcLyrics? Timed, string? Plain, bool Instrumental = false);
+internal sealed record OnlineLyric(TimedLyrics? Timed, string? Plain, bool Instrumental = false);
 
 internal sealed class LyricsRetryLater(DateTimeOffset retryAt) : Exception
 {
@@ -142,7 +142,15 @@ internal sealed class LrclibClient(HttpClient? client = null)
         OnlineLyric? plain = null;
         foreach (var record in candidates)
         {
-            if (Value(record, "syncedLyrics") is { Length: > 0 } synced)
+            var synced = Value(record, "syncedLyrics");
+            var hasWords = record.TryGetProperty("hasWordSync", out var wordSync) && wordSync.ValueKind == JsonValueKind.True;
+            if ((hasWords || string.IsNullOrWhiteSpace(synced)) && Value(record, "lyricsfile") is { Length: > 0 } yaml
+                && Lyricsfile.Read(yaml) is { } timed)
+            {
+                return new OnlineLyric(timed, null);
+            }
+
+            if (synced is { Length: > 0 })
             {
                 try
                 {
@@ -176,7 +184,7 @@ internal sealed class LrclibClient(HttpClient? client = null)
     private static string CreateUserAgent()
     {
         var assembly = typeof(LrclibClient).Assembly;
-        var name = $"Sela/{assembly.GetName().Version?.ToString(3) ?? "0.2.0"}";
+        var name = $"Sela/{assembly.GetName().Version?.ToString(3) ?? "0.3.0"}";
         var contact = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == "LrclibContact")?.Value;
         return string.IsNullOrWhiteSpace(contact) ? name : $"{name} (+{contact})";
