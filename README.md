@@ -35,20 +35,21 @@ Sinkronisasi memakai posisi putar dari aplikasi Spotify Desktop melalui sesi med
 
 ## Build dan pengembangan
 
-Gunakan .NET 10 SDK di Windows.
+Gunakan Rust dengan toolchain `x86_64-pc-windows-msvc`, Visual Studio Build Tools dengan beban kerja **Desktop development with C++**, dan Windows SDK.
 
 ```powershell
-dotnet run --project Kilasify.csproj
+cargo run --locked --release
 ```
 
-Perintah berikut membuat satu executable mandiri untuk Windows x64.
+Untuk membuat executable Windows x64 dan menjalankan pengujian, gunakan perintah berikut dari root repositori.
 
 ```powershell
-dotnet publish Kilasify.csproj -c Release -r win-x64 --self-contained -o bin/publish/win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None
+cargo build --locked --release
+cargo test --locked
 ```
 
-Untuk mendistribusikan build, unggah `bin/publish/win-x64/Kilasify.exe` sebagai aset dengan nama **Kilasify.exe** di rilis GitHub. Publikasikan sebagai rilis stabil agar installer bisa menemukannya.
+Untuk mendistribusikan build, unggah `target/release/Kilasify.exe` sebagai aset dengan nama **Kilasify.exe** di rilis GitHub. Publikasikan sebagai rilis stabil agar installer bisa menemukannya.
 
-`MainWindow.xaml` berisi tata letak widget. Panel informasi baru bisa ditambahkan sebagai WPF `UserControl`. Integrasi sesi media Windows ada di `Media/`, pembacaan format lirik di `Lyrics/`, dan penyimpanan posisi serta file lirik di `Storage/`. Data pengguna tersimpan di `%LOCALAPPDATA%\Kilasify`.
+Tampilan widget ada di `src/widget/`, integrasi sesi media Windows di `src/media.rs`, dan pengolahan lirik di `src/lyrics/`. Versi Rust membaca posisi, pengaturan, dan lirik yang tersimpan di `%LOCALAPPDATA%\Kilasify`.
 
-Atur properti build `LrclibContact` jika ingin menyertakan halaman proyek atau alamat kontak dalam identitas klien LRCLIB.
+Atur variabel lingkungan `KILASIFY_LRCLIB_CONTACT` saat build untuk menyertakan alamat kontak atau halaman proyek pada identitas klien LRCLIB.

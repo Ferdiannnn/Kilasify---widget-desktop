@@ -1,0 +1,36 @@
+[package]
+name = "kilasify"
+version = "0.5.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[[bin]]
+name = "Kilasify"
+path = "src/main.rs"
+
+[dependencies]
+httpdate = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+sha2 = "0.10"
+tempfile = "3"
+unicode-normalization = "0.1"
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
+windows-numerics = "0.3"
+
+[dependencies.windows]
+version = "0.62.2"
+features = [
+    "Foundation_Collections", "Media_Control", "Storage_Streams",
+    "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation", "Win32_System_WinRT", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+winresource = "0.1"
