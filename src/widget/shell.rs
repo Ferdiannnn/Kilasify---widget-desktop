@@ -14,6 +14,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Error, HSTRING, PCWSTR, PWSTR, Result, w};
 
 use super::{BUTTONS, Button, Visual, button_rect};
+use windows::Win32::UI::Controls::{BST_CHECKED, BST_UNCHECKED, CheckDlgButton};
+use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 
 pub const TRAY_MESSAGE: u32 = WM_APP + 1;
 pub const SHOW: u32 = 1;
@@ -24,6 +26,11 @@ pub const AUTOMATIC: u32 = 5;
 pub const ADVANCE: u32 = 6;
 pub const DELAY: u32 = 7;
 pub const RESET_SYNC: u32 = 8;
+pub const SHOW_LYRICS: u32 = 9;
+pub const SHOW_CLOCK: u32 = 10;
+pub const SHOW_SPOTIFY: u32 = 11;
+pub const SETTINGS: u32 = 12;
+const SETTINGS_DIALOG: usize = 101;
 
 pub struct Tray(NOTIFYICONDATAW);
 
@@ -87,14 +94,16 @@ pub fn taskbar_recreated(message: u32) -> bool {
     registered != 0 && message == registered
 }
 
-pub fn tray_menu(hwnd: HWND, anchor: POINT) -> Result<u32> {
+pub fn tray_menu(hwnd: HWND, anchor: POINT) -> Result<()> {
     let menu = Menu::new()?;
     menu.item(SHOW, "Tampilkan Kilasify", MF_STRING)?;
+    menu.item(SETTINGS, "Pengaturan...", MF_STRING)?;
     menu.item(RESET, "Kembalikan ke tengah atas", MF_STRING)?;
     menu.item(HIDE, "Sembunyikan ke tray", MF_STRING)?;
     menu.item(0, "", MF_SEPARATOR)?;
     menu.item(EXIT, "Keluar dari Kilasify", MF_STRING)?;
-    Ok(menu.show(hwnd, anchor))
+    menu.show(hwnd, anchor);
+    Ok(())
 }
 
 pub struct MenuState {
@@ -103,8 +112,10 @@ pub struct MenuState {
     pub offset: i32,
 }
 
-pub fn widget_menu(hwnd: HWND, anchor: POINT, state: MenuState) -> Result<u32> {
+pub fn widget_menu(hwnd: HWND, anchor: POINT, state: MenuState) -> Result<()> {
     let menu = Menu::new()?;
+    menu.item(SETTINGS, "Pengaturan...", MF_STRING)?;
+    menu.item(0, "", MF_SEPARATOR)?;
     menu.item(
         AUTOMATIC,
         "Lirik otomatis (LRCLIB)",
@@ -141,10 +152,78 @@ pub fn widget_menu(hwnd: HWND, anchor: POINT, state: MenuState) -> Result<u32> {
     menu.item(HIDE, "Sembunyikan ke tray", MF_STRING)?;
     menu.item(0, "", MF_SEPARATOR)?;
     menu.item(EXIT, "Keluar dari Kilasify", MF_STRING)?;
-    Ok(menu.show(hwnd, anchor))
+    menu.show(hwnd, anchor);
+    Ok(())
 }
 
 struct Menu(HMENU);
+
+pub fn settings(owner: HWND) -> Result<()> {
+    unsafe {
+        if !IsWindowEnabled(owner).as_bool() {
+            return Ok(());
+        }
+        let instance = HINSTANCE(GetModuleHandleW(None)?.0);
+        let result = DialogBoxParamW(
+            Some(instance),
+            PCWSTR(std::ptr::without_provenance(SETTINGS_DIALOG)),
+            Some(owner),
+            Some(settings_proc),
+            LPARAM(0),
+        );
+        if result == -1 {
+            return Err(Error::from_thread());
+        }
+    }
+    Ok(())
+}
+
+extern "system" fn settings_proc(dialog: HWND, message: u32, wparam: WPARAM, _: LPARAM) -> isize {
+    match message {
+        WM_INITDIALOG => {
+            if let Some(visibility) = super::with_app(|app| app.visibility) {
+                for (id, checked) in [
+                    (SHOW_CLOCK, visibility.clock),
+                    (SHOW_SPOTIFY, visibility.spotify),
+                    (SHOW_LYRICS, visibility.lyrics),
+                ] {
+                    let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
+                    unsafe {
+                        let _ = CheckDlgButton(dialog, id as i32, state);
+                    }
+                }
+            }
+            1
+        }
+        WM_COMMAND => {
+            let id = (wparam.0 & 0xffff) as u32;
+            match id {
+                SHOW_CLOCK | SHOW_SPOTIFY | SHOW_LYRICS
+                    if wparam.0 >> 16 == BN_CLICKED as usize =>
+                {
+                    if let Ok(owner) = unsafe { GetWindow(dialog, GW_OWNER) } {
+                        super::command(owner, id);
+                    }
+                    1
+                }
+                id if id == IDOK.0 as u32 || id == IDCANCEL.0 as u32 => {
+                    unsafe {
+                        let _ = EndDialog(dialog, 0);
+                    }
+                    1
+                }
+                _ => 0,
+            }
+        }
+        WM_CLOSE => {
+            unsafe {
+                let _ = EndDialog(dialog, 0);
+            }
+            1
+        }
+        _ => 0,
+    }
+}
 
 impl Menu {
     fn new() -> Result<Self> {
@@ -155,7 +234,7 @@ impl Menu {
         unsafe { AppendMenuW(self.0, flags, id as usize, &HSTRING::from(label)) }
     }
 
-    fn show(&self, hwnd: HWND, anchor: POINT) -> u32 {
+    fn show(&self, hwnd: HWND, anchor: POINT) {
         unsafe {
             let _ = SetForegroundWindow(hwnd);
             let command = TrackPopupMenu(
@@ -169,7 +248,9 @@ impl Menu {
             )
             .0 as u32;
             let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-            command
+            if command != 0 {
+                let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(command as usize), LPARAM(0));
+            }
         }
     }
 }
@@ -221,7 +302,7 @@ pub struct Tooltips {
     hwnd: HWND,
     owner: HWND,
     labels: Vec<(usize, HSTRING)>,
-    layout: Option<(u32, bool, bool, bool)>,
+    layout: Option<(u32, bool, bool, bool, bool)>,
 }
 
 impl Tooltips {
@@ -258,7 +339,13 @@ impl Tooltips {
     }
 
     pub fn update(&mut self, view: &Visual, dpi: u32) {
-        let layout = (dpi, view.expanded, view.playback, view.playing);
+        let layout = (
+            dpi,
+            view.expanded,
+            view.player_visible(),
+            view.playing,
+            view.visibility.lyrics,
+        );
         if self.layout == Some(layout) {
             return;
         }
@@ -302,7 +389,7 @@ impl Tooltips {
                 Button::Import => "Impor file lirik LRC",
             };
             let label = HSTRING::from(label);
-            let bounds = button_rect(button, view.playback);
+            let bounds = button_rect(button, view.player_visible());
             let px = |value| (scale * f64::from(value)).round() as i32;
             let tool = TTTOOLINFOW {
                 uFlags: TTF_SUBCLASS,

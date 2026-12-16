@@ -21,6 +21,24 @@ pub struct Store {
     root: PathBuf,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Visibility {
+    pub clock: bool,
+    pub spotify: bool,
+    pub lyrics: bool,
+}
+
+impl Default for Visibility {
+    fn default() -> Self {
+        Self {
+            clock: true,
+            spotify: true,
+            lyrics: true,
+        }
+    }
+}
+
 impl Store {
     pub fn open() -> io::Result<Self> {
         let local = std::env::var_os("LOCALAPPDATA").ok_or_else(|| {
@@ -123,6 +141,17 @@ impl Store {
         staged.write_all(contents.as_bytes())?;
         staged.persist(&destination)?;
         Ok(parsed)
+    }
+
+    pub fn visibility(&self) -> Visibility {
+        read_json(&self.root.join("widget-visibility.json")).unwrap_or_else(|| Visibility {
+            lyrics: read_json(&self.root.join("show-lyrics.json")).unwrap_or(true),
+            ..Visibility::default()
+        })
+    }
+
+    pub fn save_visibility(&self, visibility: Visibility) -> io::Result<()> {
+        write_json(&self.root.join("widget-visibility.json"), &visibility)
     }
 }
 
@@ -242,6 +271,27 @@ fn track_key(track: &Track) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn widget_visibility_defaults_to_on_and_preserves_preferences() {
+        let profile = tempfile::tempdir().unwrap();
+        let store = Store {
+            root: profile.path().to_path_buf(),
+        };
+        assert!(store.visibility() == Visibility::default());
+        fs::write(store.root.join("show-lyrics.json"), "false").unwrap();
+        assert!(!store.visibility().lyrics);
+        let settings = Visibility {
+            clock: false,
+            spotify: true,
+            lyrics: true,
+        };
+        store.save_visibility(settings).unwrap();
+        let reopened = Store {
+            root: profile.path().to_path_buf(),
+        };
+        assert!(reopened.visibility() == settings);
+    }
 
     #[test]
     fn reads_wpf_profile_with_unicode_track_key() {

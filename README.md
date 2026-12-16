@@ -29,6 +29,8 @@ If the lyrics are ahead of or behind the music, open **⋯ → Lyrics sync** (`S
 
 Use the **⋯** menu or the Kilasify system tray icon to reset the widget to the top center, hide it, or quit. Click the tray icon to show the widget again.
 
+Open **Settings** (`Pengaturan...`) from the **⋯** menu or the system tray menu. Use **Show clock and date** (`Tampilkan jam dan tanggal`), **Show Spotify** (`Tampilkan Spotify`), and **Show lyrics** (`Tampilkan lirik`) to choose which sections appear. Changes are applied and saved immediately.
+
 When enabled, automatic lyrics lookup runs while the widget is visible. Kilasify sends the title and artist, plus the album and duration when available, to LRCLIB to find the matching version of the song. Kilasify caches the results while it is running. To turn off lookup, clear **Automatic lyrics (LRCLIB)** (`Lirik otomatis (LRCLIB)`) in the **⋯** menu. [LRCLIB documentation](https://lrclib.net/docs)
 
 Lyrics sync uses the playback position reported by Spotify Desktop through the Windows media session. If Spotify has yet to report a playback position, Kilasify displays any available lyrics as text in the panel. [Windows media session documentation](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessiontimelineproperties)

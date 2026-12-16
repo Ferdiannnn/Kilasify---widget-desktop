@@ -1,0 +1,21 @@
+#define DS_SETFONT 0x40
+#define DS_MODALFRAME 0x80
+#define DS_CENTER 0x0800
+#define WS_TABSTOP 0x00010000
+#define WS_SYSMENU 0x00080000
+#define WS_CAPTION 0x00C00000
+#define WS_POPUP 0x80000000
+#define IDOK 1
+
+101 DIALOGEX 0, 0, 234, 132
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Pengaturan Kilasify"
+FONT 9, "Segoe UI"
+BEGIN
+    GROUPBOX "Tampilan widget", -1, 10, 9, 214, 77
+    AUTOCHECKBOX "Tampilkan jam dan tanggal", 10, 20, 25, 190, 12, WS_TABSTOP
+    AUTOCHECKBOX "Tampilkan Spotify", 11, 20, 43, 190, 12, WS_TABSTOP
+    AUTOCHECKBOX "Tampilkan lirik", 9, 20, 61, 190, 12, WS_TABSTOP
+    LTEXT "Perubahan langsung diterapkan dan disimpan.", -1, 12, 93, 208, 11
+    DEFPUSHBUTTON "Tutup", IDOK, 164, 110, 60, 14, WS_TABSTOP
+END

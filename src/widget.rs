@@ -6,7 +6,7 @@ use crate::lyrics::{
     online::{Lookup, OnlineLyrics, Query, Status},
 };
 use crate::media::{Action, Controls, Cover, Media, MediaState, Track};
-use crate::storage::{MAX_OFFSET, Position, Store};
+use crate::storage::{MAX_OFFSET, Position, Store, Visibility};
 use paint::Canvas;
 use std::cell::RefCell;
 use std::error::Error as StdError;
@@ -60,6 +60,7 @@ const BUTTONS: [Button; 6] = [
 
 #[derive(PartialEq)]
 pub struct Visual {
+    visibility: Visibility,
     clock: String,
     date: String,
     title: String,
@@ -81,11 +82,16 @@ pub struct Visual {
 }
 
 impl Visual {
+    fn player_visible(&self) -> bool {
+        self.visibility.spotify && self.playback
+    }
+
     fn visible(&self, button: Button) -> bool {
         match button {
-            Button::Expand | Button::Menu => true,
-            Button::Import => self.expanded,
-            _ => self.expanded && self.playback,
+            Button::Menu => true,
+            Button::Expand => self.visibility.lyrics || self.player_visible(),
+            Button::Import => self.expanded && self.visibility.lyrics,
+            _ => self.expanded && self.player_visible(),
         }
     }
 
@@ -102,6 +108,7 @@ impl Visual {
 
 #[derive(PartialEq)]
 pub enum LyricsView {
+    Hidden,
     Timed {
         current: Vec<Part>,
         outgoing: Option<(String, u8)>,
@@ -189,6 +196,7 @@ struct App {
     timing_available: bool,
     height: f32,
     drag_start: Option<Position>,
+    visibility: Visibility,
 }
 
 impl App {
@@ -219,7 +227,7 @@ impl App {
             self.scroll = 0.;
         }
 
-        let query = if self.automatic && self.imported.is_none() {
+        let query = if self.visibility.lyrics && self.automatic && self.imported.is_none() {
             playback.and_then(Query::from_playback)
         } else {
             None
@@ -240,7 +248,7 @@ impl App {
         let position = playback.and_then(|playback| playback.position_at(now));
         let duration = playback.and_then(|playback| playback.duration());
         let playing = playback.is_some_and(|playback| playback.playing());
-        self.timing_available = timed.is_some() && position.is_some();
+        self.timing_available = self.visibility.lyrics && timed.is_some() && position.is_some();
         self.next_frame = if self.timing_available && playing {
             now
         } else {
@@ -253,7 +261,10 @@ impl App {
             self.fade = Fade::default();
             self.scroll = 0.;
         }
-        let lyrics = if let Some((timed, position)) = timed.zip(position) {
+        let lyrics = if !self.visibility.lyrics {
+            self.fade = Fade::default();
+            LyricsView::Hidden
+        } else if let Some((timed, position)) = timed.zip(position) {
             let elapsed = position.as_millis() as i64 + i64::from(self.offset);
             let frame = timed.at(elapsed);
             let mut current = Vec::new();
@@ -328,6 +339,7 @@ impl App {
 
         let (clock, date) = local_time();
         let frame = Visual {
+            visibility: self.visibility,
             clock,
             date,
             title: track.map_or("Spotify", |track| &track.title).into(),
@@ -380,7 +392,7 @@ impl App {
     fn button_at(&self, point: (f32, f32)) -> Option<Button> {
         let frame = self.last_frame.as_ref()?;
         BUTTONS.into_iter().find(|&button| {
-            frame.visible(button) && contains(button_rect(button, frame.playback), point)
+            frame.visible(button) && contains(button_rect(button, frame.player_visible()), point)
         })
     }
 
@@ -406,6 +418,7 @@ pub fn run() -> std::result::Result<(), Box<dyn StdError>> {
     let _window = OwnedWindow(hwnd);
     let tray = shell::Tray::new(hwnd)?;
     let tooltips = shell::Tooltips::new(hwnd).ok();
+    let visibility = store.visibility();
     APP.set(Some(App {
         media,
         lookup,
@@ -432,6 +445,7 @@ pub fn run() -> std::result::Result<(), Box<dyn StdError>> {
         timing_available: false,
         height: 102.,
         drag_start: None,
+        visibility,
     }));
     with_app(|app| app.render(hwnd, true)).transpose()?;
     place(hwnd, saved, true);
@@ -622,24 +636,14 @@ extern "system" fn window_proc(
             let mut point = unpack(lparam);
             if unsafe { ScreenToClient(hwnd, &mut point) }.as_bool()
                 && with_app(|app| {
-                    if !app.expanded
-                        || !app
-                            .last_frame
-                            .as_ref()
-                            .is_some_and(|frame| matches!(frame.lyrics, LyricsView::Plain { .. }))
-                    {
+                    let Some(frame) = app.last_frame.as_ref().filter(|frame| {
+                        frame.expanded && matches!(frame.lyrics, LyricsView::Plain { .. })
+                    }) else {
                         return false;
-                    }
+                    };
                     let point = dip(hwnd, point);
-                    if !contains(
-                        rect(
-                            29.,
-                            card_top(app.track.is_some()),
-                            406.,
-                            app.height - card_top(app.track.is_some()) - 29.,
-                        ),
-                        point,
-                    ) {
+                    let top = card_top(frame.player_visible());
+                    if !contains(rect(29., top, 406., app.height - top - 29.), point) {
                         return false;
                     }
                     app.scroll =
@@ -712,12 +716,13 @@ extern "system" fn window_proc(
             }
             redraw(hwnd);
         }
+        WM_COMMAND if lparam.0 == 0 => command(hwnd, (wparam.0 & 0xffff) as u32),
         shell::TRAY_MESSAGE => match lparam.0 as u32 {
             WM_LBUTTONUP | WM_LBUTTONDBLCLK => show(hwnd),
             WM_RBUTTONUP | WM_CONTEXTMENU => {
                 let mut point = POINT::default();
                 if unsafe { GetCursorPos(&mut point) }.is_ok() {
-                    command(hwnd, shell::tray_menu(hwnd, point).unwrap_or(0));
+                    let _ = shell::tray_menu(hwnd, point);
                 }
             }
             _ => {}
@@ -763,7 +768,7 @@ fn activate(hwnd: HWND, button: Button) {
                 if unsafe { windows::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut anchor) }
                     .as_bool()
                 {
-                    command(hwnd, shell::widget_menu(hwnd, anchor, state).unwrap_or(0));
+                    let _ = shell::widget_menu(hwnd, anchor, state);
                 }
             }
         }
@@ -824,11 +829,37 @@ fn command(hwnd: HWND, id: u32) {
         shell::EXIT => unsafe {
             let _ = DestroyWindow(hwnd);
         },
+        shell::SETTINGS => {
+            if shell::settings(hwnd).is_err() {
+                shell::warning(
+                    hwnd,
+                    "Pengaturan Kilasify",
+                    "Jendela pengaturan gagal dibuka.",
+                );
+            }
+        }
         shell::AUTOMATIC => {
             with_app(|app| {
                 app.automatic = !app.automatic;
                 if app.store.save_automatic(app.automatic).is_err() {
                     app.tray.warn("Pengaturan lirik gagal disimpan.");
+                }
+            });
+            redraw(hwnd);
+        }
+        shell::SHOW_CLOCK | shell::SHOW_SPOTIFY | shell::SHOW_LYRICS => {
+            with_app(|app| {
+                let visible = match id {
+                    shell::SHOW_CLOCK => &mut app.visibility.clock,
+                    shell::SHOW_SPOTIFY => &mut app.visibility.spotify,
+                    _ => &mut app.visibility.lyrics,
+                };
+                *visible = !*visible;
+                app.hover = None;
+                app.pressed = None;
+                app.focused = None;
+                if app.store.save_visibility(app.visibility).is_err() {
+                    app.tray.warn("Pengaturan tampilan gagal disimpan.");
                 }
             });
             redraw(hwnd);

@@ -187,6 +187,12 @@ impl Canvas {
 
         let mut inner = 0.;
         match &view.lyrics {
+            LyricsView::Hidden => {
+                if view.player_visible() {
+                    result.height = card_top(true) - 22.;
+                }
+                return Ok(result);
+            }
             LyricsView::Timed {
                 current,
                 outgoing,
@@ -231,7 +237,7 @@ impl Canvas {
             }
         }
         result.card_height = inner.round() + 22.;
-        result.height = card_top(view.playback) + result.card_height + 29.;
+        result.height = card_top(view.player_visible()) + result.card_height + 29.;
         Ok(result)
     }
 
@@ -263,16 +269,26 @@ impl Canvas {
         self.outline(rect(12.5, 12.5, 439., prepared.height - 25.), 21.5, RULE);
         self.fill(rect(217., 20., 30., 3.), 1.5, color(0x52635B));
 
-        self.label(&view.clock, Font::Clock, 29., 25., 99., INK)?;
-        self.label(&view.date, Font::Small, 30., 61., 97., MUTED)?;
-        self.fill(rect(130., 36., 1., 34.), 0., color(RULE));
-        self.album(view.cover.as_deref())?;
-        self.label(&view.title, Font::Title, 191., 35., 170., INK)?;
-        self.label(&view.artist, Font::Small, 191., 57., 170., MUTED)?;
-        self.button(Button::Expand, view)?;
+        if view.visibility.clock {
+            self.label(&view.clock, Font::Clock, 29., 25., 99., INK)?;
+            self.label(&view.date, Font::Small, 30., 61., 97., MUTED)?;
+            if view.visibility.spotify {
+                self.fill(rect(130., 36., 1., 34.), 0., color(RULE));
+            }
+        }
+        if view.visibility.spotify {
+            let album_x = if view.visibility.clock { 143. } else { 29. };
+            let text_x = album_x + 48.;
+            self.album(view.cover.as_deref(), album_x)?;
+            self.label(&view.title, Font::Title, text_x, 35., 361. - text_x, INK)?;
+            self.label(&view.artist, Font::Small, text_x, 57., 361. - text_x, MUTED)?;
+        }
+        if view.visible(Button::Expand) {
+            self.button(Button::Expand, view)?;
+        }
         self.button(Button::Menu, view)?;
 
-        if !view.expanded {
+        if !view.expanded || !view.visible(Button::Expand) {
             if let LyricsView::Timed {
                 current, outgoing, ..
             } = &view.lyrics
@@ -285,7 +301,7 @@ impl Canvas {
         }
 
         self.fill(rect(29., 89., 406., 1.), 0., color(RULE));
-        if view.playback {
+        if view.player_visible() {
             if let Some(progress) = view.progress {
                 self.fill(rect(29., 107., 280., 4.), 0., color(0x36473F));
                 self.fill(rect(29., 107., 280. * progress, 4.), 0., color(MINT));
@@ -301,7 +317,10 @@ impl Canvas {
             self.button(Button::Next, view)?;
         }
 
-        let top = card_top(view.playback);
+        if matches!(&view.lyrics, LyricsView::Hidden) {
+            return Ok(());
+        }
+        let top = card_top(view.player_visible());
         self.label(
             if view.online {
                 "Lirik · LRCLIB"
@@ -371,8 +390,8 @@ impl Canvas {
         Ok(())
     }
 
-    fn album(&self, cover: Option<&Cover>) -> Result<()> {
-        let area = rect(143., 34., 38., 38.);
+    fn album(&self, cover: Option<&Cover>, x: f32) -> Result<()> {
+        let area = rect(x, 34., 38., 38.);
         self.fill(area, 10., color(0x294037));
         if let Some(cover) = cover {
             let properties = D2D1_BITMAP_PROPERTIES {
@@ -409,25 +428,25 @@ impl Canvas {
         } else {
             self.polygon(
                 &[
-                    (160., 46.5),
-                    (169., 44.),
-                    (169., 57.),
-                    (166.5, 57.),
-                    (166.5, 48.),
-                    (162.5, 49.),
-                    (162.5, 60.),
-                    (160., 60.),
+                    (x + 17., 46.5),
+                    (x + 26., 44.),
+                    (x + 26., 57.),
+                    (x + 23.5, 57.),
+                    (x + 23.5, 48.),
+                    (x + 19.5, 49.),
+                    (x + 19.5, 60.),
+                    (x + 17., 60.),
                 ],
                 MINT,
             )?;
-            self.ellipse(158.6, 60., 3.6, 2.4, MINT);
-            self.ellipse(165.4, 57.3, 3.6, 2.4, MINT);
+            self.ellipse(x + 15.6, 60., 3.6, 2.4, MINT);
+            self.ellipse(x + 22.4, 57.3, 3.6, 2.4, MINT);
         }
         Ok(())
     }
 
     fn button(&self, button: Button, view: &Visual) -> Result<()> {
-        let area = button_rect(button, view.playback);
+        let area = button_rect(button, view.player_visible());
         let enabled = view.enabled(button);
         let hovered = enabled && view.hover == Some(button);
         let active = hovered && view.pressed == Some(button);
