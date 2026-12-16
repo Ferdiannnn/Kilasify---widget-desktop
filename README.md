@@ -1,55 +1,57 @@
 # Kilasify
 
-Kilasify adalah widget desktop untuk Windows 10 (versi 2004 atau lebih baru) dan Windows 11. Widget tampil di atas jendela desktop biasa. Saat pertama dijalankan, posisinya ada di tengah atas layar utama.
+Kilasify is a desktop widget for Windows 10 (version 2004 or later) and Windows 11. It stays above regular desktop windows and opens at the top center of your primary screen on first launch.
 
-## Instal di Windows x64
+## Install on Windows x64
 
-Salin baris ini ke PowerShell atau CMD.
+Copy this line into PowerShell or Command Prompt.
 
 ```text
 powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/Ferdiannnn/Kilasify---widget-desktop/main/install.ps1')))"
 ```
 
-Installer mengambil `Kilasify.exe` dari rilis stabil terbaru, memeriksa checksum yang diberikan GitHub, lalu memasangnya ke `%LOCALAPPDATA%\Programs\Kilasify` tanpa akses admin. Kilasify muncul di Start Menu dan terbuka otomatis saat kamu masuk Windows. Untuk memperbarui, tutup widget lewat tray dan jalankan perintah yang sama.
+The installer downloads `Kilasify.exe` from the latest stable release, verifies it against the checksum provided by GitHub, and installs it in `%LOCALAPPDATA%\Programs\Kilasify` without administrator access. Kilasify appears in the Start menu and launches automatically when you sign in to Windows. To update it, quit Kilasify from its system tray menu and run the same command again.
 
-Untuk mematikan buka otomatis, nonaktifkan Kilasify dari **Settings > Apps > Startup** atau hapus pintasan `Kilasify.lnk` di folder `shell:startup`. [Panduan Startup Windows](https://support.microsoft.com/en-gb/windows/experience/startup-boot/configure-startup-applications-in-windows)
+To turn off automatic startup, disable Kilasify in **Settings > Apps > Startup** or delete the `Kilasify.lnk` shortcut from the `shell:startup` folder. [Windows startup guide](https://support.microsoft.com/en-gb/windows/experience/startup-boot/configure-startup-applications-in-windows)
 
-### Beralih dari Sela
+### Migrate from Sela
 
-Tutup Sela lewat tray, lalu jalankan installer terbaru. Installer mengganti pintasan Sela di Start Menu dan Startup dengan pintasan Kilasify. Saat pertama kali dibuka, Kilasify menyalin posisi widget, pengaturan lirik otomatis, dan lirik impor dari profil Sela ke `%LOCALAPPDATA%\Kilasify`.
+Quit Sela from the system tray, then run the latest installer. The installer replaces the Sela shortcuts in the Start menu and Startup folder with Kilasify shortcuts. On first launch, Kilasify copies your widget position, automatic lyrics setting, and imported lyrics from your Sela profile to `%LOCALAPPDATA%\Kilasify`.
 
-## Cara pakai
+## Use Kilasify
 
-1. Buka **Kilasify** dari Start Menu atau jalankan `Kilasify.exe`. Geser bagian jam atau pegangan kecil di atas widget untuk memindahkannya. Posisi terakhir akan dipakai saat Kilasify dibuka kembali.
-2. Putar lagu di aplikasi desktop Spotify. Kilasify membaca sesi media Windows, lalu menampilkan judul, artis, dan sampul yang dikirim Spotify.
-3. Jika lirik bertanda waktu tersedia, baris yang sedang dinyanyikan muncul otomatis di bawah jam. Warna hijau bergerak mengikuti posisi putar. Kilasify memakai penanda waktu per kata dari LRCLIB atau Enhanced LRC jika tersedia. Untuk LRC biasa, waktu sorotan kata diperkirakan dari penanda waktu baris. Klik panah untuk melihat baris berikutnya dan tombol pemutaran. Jika posisi putar atau penanda waktu belum tersedia, lirik bisa dibaca dan digulir di panel.
-4. Gunakan **Impor .lrc** untuk memakai file lirik pilihan sendiri. Lirik yang diimpor disimpan per lagu dan tampil lebih dulu ketika lagu itu diputar lagi.
+1. Open **Kilasify** from the Start menu or run `Kilasify.exe`. Drag the clock or the small handle at the top to move the widget. Kilasify remembers its last position.
+2. Play a song in the Spotify desktop app. Kilasify reads the Windows media session to display the title, artist, and artwork shared by Spotify.
+3. When timed lyrics are available, the current line appears below the clock, with a green highlight that follows playback. Kilasify uses word-level timing from LRCLIB or Enhanced LRC when available. For standard LRC files, it estimates word timing from each line's timestamp. Click the arrow to see the next line and playback controls. You can read and scroll through the lyrics in the panel when the playback position or timestamps are unavailable.
+4. Select **Import .lrc** (`Impor .lrc` in the app) to use your own lyrics file. Kilasify saves imported lyrics per song and gives them priority the next time the song plays.
 
-Jika lirik terasa terlambat atau terlalu cepat, buka **⋯ → Sinkronisasi lirik**. Pilih **Majukan lirik** atau **Mundurkan lirik** dalam langkah 0,1 detik. Kilasify mengingat penyesuaian untuk lagu itu.
+If the lyrics are ahead of or behind the music, open **⋯ → Lyrics sync** (`Sinkronisasi lirik`). Advance (`Majukan lirik`) or delay (`Mundurkan lirik`) the lyrics in steps of 0.1 seconds. Kilasify remembers the adjustment for that song.
 
-Menu **⋯** dan ikon Kilasify di tray Windows menyediakan opsi untuk mengembalikan posisi ke tengah atas, menyembunyikan, dan menutup widget. Klik ikon tray untuk menampilkan widget kembali.
+Use the **⋯** menu or the Kilasify system tray icon to reset the widget to the top center, hide it, or quit. Click the tray icon to show the widget again.
 
-Pencarian otomatis aktif saat widget terlihat. Kilasify mengirim judul, artis, serta album dan durasi yang tersedia ke LRCLIB untuk mencari versi lagu yang sesuai. Hasil pencarian diingat selama Kilasify berjalan. Untuk mematikan pencarian, hapus centang **Lirik otomatis (LRCLIB)** di menu **⋯**. [Dokumentasi LRCLIB](https://lrclib.net/docs)
+When enabled, automatic lyrics lookup runs while the widget is visible. Kilasify sends the title and artist, plus the album and duration when available, to LRCLIB to find the matching version of the song. Kilasify caches the results while it is running. To turn off lookup, clear **Automatic lyrics (LRCLIB)** (`Lirik otomatis (LRCLIB)`) in the **⋯** menu. [LRCLIB documentation](https://lrclib.net/docs)
 
-Sinkronisasi memakai posisi putar dari aplikasi Spotify Desktop melalui sesi media Windows. Jika Spotify tidak mengirim posisi, Kilasify tetap menampilkan lirik yang tersedia sebagai teks di panel. [Dokumentasi sesi media Windows](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessiontimelineproperties)
+Lyrics sync uses the playback position reported by Spotify Desktop through the Windows media session. If Spotify has yet to report a playback position, Kilasify displays any available lyrics as text in the panel. [Windows media session documentation](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessiontimelineproperties)
 
-## Build dan pengembangan
+## Build and development
 
-Gunakan Rust dengan toolchain `x86_64-pc-windows-msvc`, Visual Studio Build Tools dengan beban kerja **Desktop development with C++**, dan Windows SDK.
+Use Rust with the `x86_64-pc-windows-msvc` toolchain, Visual Studio Build Tools with the **Desktop development with C++** workload, and the Windows SDK.
+
+To build and launch Kilasify from source, run this command from the repository root.
 
 ```powershell
 cargo run --locked --release
 ```
 
-Untuk membuat executable Windows x64 dan menjalankan pengujian, gunakan perintah berikut dari root repositori.
+To build the Windows x64 executable and run tests, use these commands from the repository root.
 
 ```powershell
 cargo build --locked --release
 cargo test --locked
 ```
 
-Untuk mendistribusikan build, unggah `target/release/Kilasify.exe` sebagai aset dengan nama **Kilasify.exe** di rilis GitHub. Publikasikan sebagai rilis stabil agar installer bisa menemukannya.
+To distribute the build, upload `target/release/Kilasify.exe` as a GitHub Release asset named **Kilasify.exe**. Publish it as a stable release so the installer can find it.
 
-Tampilan widget ada di `src/widget/`, integrasi sesi media Windows di `src/media.rs`, dan pengolahan lirik di `src/lyrics/`. Versi Rust membaca posisi, pengaturan, dan lirik yang tersimpan di `%LOCALAPPDATA%\Kilasify`.
+The widget interface is in `src/widget/`, Windows media session integration is in `src/media.rs`, and the lyrics code is in `src/lyrics.rs` and `src/lyrics/`. The Rust version reads your saved widget position, settings, and lyrics from `%LOCALAPPDATA%\Kilasify`.
 
-Atur variabel lingkungan `KILASIFY_LRCLIB_CONTACT` saat build untuk menyertakan alamat kontak atau halaman proyek pada identitas klien LRCLIB.
+Set the `KILASIFY_LRCLIB_CONTACT` environment variable at build time to include a contact address or project page in the LRCLIB client identifier.
