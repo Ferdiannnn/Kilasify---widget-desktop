@@ -53,6 +53,12 @@ cargo build --locked --release
 cargo test --locked
 ```
 
+Building or running from source leaves Windows Startup registration to the installer. To install your local release build and register it to launch when you sign in, run this from the repository root.
+
+```powershell
+.\install.ps1 -SourceExe .\target\release\Kilasify.exe
+```
+
 To distribute the build, upload `target/release/Kilasify.exe` as a GitHub Release asset named **Kilasify.exe**. Publish it as a stable release so the installer can find it.
 
 The widget interface is in `src/widget/`, Windows media session integration is in `src/media.rs`, and the lyrics code is in `src/lyrics.rs` and `src/lyrics/`. The Rust version reads your saved widget position, settings, and lyrics from `%LOCALAPPDATA%\Kilasify`.
