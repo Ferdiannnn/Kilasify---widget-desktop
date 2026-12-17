@@ -417,6 +417,9 @@ pub fn run() -> std::result::Result<(), Box<dyn StdError>> {
     let hwnd = create_window()?;
     let _window = OwnedWindow(hwnd);
     let tray = shell::Tray::new(hwnd)?;
+    if shell::register_startup(&store).is_err() {
+        tray.warn("Kilasify gagal didaftarkan ke Startup Windows.");
+    }
     let tooltips = shell::Tooltips::new(hwnd).ok();
     let visibility = store.visibility();
     APP.set(Some(App {

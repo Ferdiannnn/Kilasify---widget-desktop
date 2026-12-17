@@ -100,6 +100,14 @@ impl Store {
         write_json(&self.root.join("automatic-lyrics.json"), &automatic)
     }
 
+    pub fn startup_initialized(&self) -> io::Result<bool> {
+        self.root.join("startup-initialized.json").try_exists()
+    }
+
+    pub fn mark_startup_initialized(&self) -> io::Result<()> {
+        write_json(&self.root.join("startup-initialized.json"), &true)
+    }
+
     fn offset_path(&self, track: &Track) -> PathBuf {
         self.root
             .join("lyric-offsets")

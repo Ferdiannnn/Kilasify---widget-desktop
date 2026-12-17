@@ -1,9 +1,14 @@
+use crate::storage::Store;
+use std::error::Error as StdError;
 use std::ffi::OsString;
+use std::io;
 use std::os::windows::ffi::OsStringExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, POINT, RECT, WPARAM};
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{
     ICC_WIN95_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx, TOOLTIPS_CLASSW, TTF_SUBCLASS,
@@ -11,7 +16,7 @@ use windows::Win32::UI::Controls::{
 };
 use windows::Win32::UI::Shell::{Common::COMDLG_FILTERSPEC, *};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{Error, HSTRING, PCWSTR, PWSTR, Result, w};
+use windows::core::{Error, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
 
 use super::{BUTTONS, Button, Visual, button_rect};
 use windows::Win32::UI::Controls::{BST_CHECKED, BST_UNCHECKED, CheckDlgButton};
@@ -92,6 +97,88 @@ pub fn taskbar_recreated(message: u32) -> bool {
     let registered =
         *TASKBAR_CREATED.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) });
     registered != 0 && message == registered
+}
+
+pub fn register_startup(store: &Store) -> std::result::Result<(), Box<dyn StdError>> {
+    // Removing the shortcut after setup is a supported way to turn off startup.
+    if store.startup_initialized()? {
+        return Ok(());
+    }
+
+    let directory = unsafe {
+        let path = SHGetKnownFolderPath(&FOLDERID_Startup, KF_FLAG_CREATE, None)?;
+        let directory = PathBuf::from(OsString::from_wide(path.as_wide()));
+        CoTaskMemFree(Some(path.0.cast()));
+        directory
+    };
+    ensure_startup_shortcut(&directory)?;
+    store.mark_startup_initialized()?;
+    Ok(())
+}
+
+fn ensure_startup_shortcut(directory: &Path) -> std::result::Result<(), Box<dyn StdError>> {
+    let destination = directory.join("Kilasify.lnk");
+    if destination.try_exists()? {
+        return Ok(());
+    }
+
+    let executable = std::env::current_exe()?;
+    let working_directory = executable
+        .parent()
+        .expect("executable has a parent directory");
+    let staging_directory = tempfile::tempdir_in(directory)?;
+    let staged = tempfile::Builder::new()
+        .suffix(".lnk")
+        .tempfile_in(staging_directory.path())?
+        .into_temp_path();
+    unsafe {
+        let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        shortcut.SetPath(&HSTRING::from(executable.as_os_str()))?;
+        shortcut.SetWorkingDirectory(&HSTRING::from(working_directory.as_os_str()))?;
+        shortcut.SetDescription(w!("Kilasify - widget desktop Windows"))?;
+        shortcut
+            .cast::<IPersistFile>()?
+            .Save(&HSTRING::from(staged.as_os_str()), true)?;
+    }
+    match staged.persist_noclobber(&destination) {
+        Ok(()) => Ok(()),
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[test]
+fn startup_shortcut_targets_current_exe_and_preserves_existing_link() {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, STGM_READ};
+
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok() }.unwrap();
+    let _com = super::ComApartment;
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("Kilasify.lnk");
+    ensure_startup_shortcut(directory.path()).unwrap();
+
+    let mut target = [0; 260];
+    unsafe {
+        let shortcut: IShellLinkW =
+            CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+        shortcut
+            .cast::<IPersistFile>()
+            .unwrap()
+            .Load(&HSTRING::from(destination.as_os_str()), STGM_READ)
+            .unwrap();
+        shortcut
+            .GetPath(&mut target, std::ptr::null_mut(), 0)
+            .unwrap();
+    }
+    let length = target.iter().position(|&unit| unit == 0).unwrap();
+    assert_eq!(
+        PathBuf::from(OsString::from_wide(&target[..length])),
+        std::env::current_exe().unwrap()
+    );
+
+    std::fs::write(&destination, b"existing shortcut").unwrap();
+    ensure_startup_shortcut(directory.path()).unwrap();
+    assert_eq!(std::fs::read(destination).unwrap(), b"existing shortcut");
 }
 
 pub fn tray_menu(hwnd: HWND, anchor: POINT) -> Result<()> {

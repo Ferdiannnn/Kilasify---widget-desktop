@@ -4,7 +4,9 @@ Kilasify is a desktop widget for Windows 10 (version 2004 or later) and Windows 
 
 ## Install on Windows x64
 
-Copy this line into PowerShell or Command Prompt.
+Download `Kilasify.exe` from [GitHub Releases](https://github.com/Ferdiannnn/Kilasify---widget-desktop/releases/latest), save it in the folder where you want to keep it, and open it once. Kilasify creates a Startup shortcut for your Windows account on first launch and opens automatically the next time you sign in. Keep the executable in that folder so the shortcut can find it.
+
+To install Kilasify in `%LOCALAPPDATA%\Programs\Kilasify` and add it to the Start menu, copy this line into PowerShell or Command Prompt.
 
 ```text
 powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/Ferdiannnn/Kilasify---widget-desktop/main/install.ps1')))"
@@ -53,7 +55,7 @@ cargo build --locked --release
 cargo test --locked
 ```
 
-Building or running from source leaves Windows Startup registration to the installer. To install your local release build and register it to launch when you sign in, run this from the repository root.
+Running a local build can register that executable for Startup on first launch. To install a copy of your local release build and point the Startup shortcut to the installed copy, run this from the repository root.
 
 ```powershell
 .\install.ps1 -SourceExe .\target\release\Kilasify.exe
