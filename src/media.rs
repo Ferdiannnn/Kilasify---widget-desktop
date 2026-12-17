@@ -80,6 +80,7 @@ pub struct Controls {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Cover {
     pub bgra: Vec<u8>,
+    pub dominant: Option<u32>,
 }
 
 impl Cover {
@@ -472,13 +473,44 @@ fn read_cover(reference: IRandomAccessStreamReference) -> Option<Cover> {
         )
         .into_rgba8()
         .into_raw();
+    let dominant = dominant_color(bgra.as_chunks::<4>().0);
     for pixel in bgra.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
         for channel in 0..3 {
             pixel[channel] = (u16::from(pixel[channel]) * u16::from(pixel[3]) / 255) as u8;
         }
     }
-    Some(Cover { bgra })
+    Some(Cover { bgra, dominant })
+}
+
+fn dominant_color(pixels: &[[u8; 4]]) -> Option<u32> {
+    let mut buckets = [(0u32, [0u32; 3]); 512];
+    for &[red, green, blue, alpha] in pixels {
+        if alpha < 128 {
+            continue;
+        }
+        let index =
+            (usize::from(red >> 5) << 6) | (usize::from(green >> 5) << 3) | usize::from(blue >> 5);
+        let weight = u32::from(alpha);
+        let (count, sum) = &mut buckets[index];
+        *count += weight;
+        for (total, channel) in sum.iter_mut().zip([red, green, blue]) {
+            *total += weight * u32::from(channel);
+        }
+    }
+    let total: u32 = buckets.iter().map(|(count, _)| count).sum();
+    let (count, [red, green, blue]) =
+        buckets
+            .into_iter()
+            .max_by_key(|&(count, [red, green, blue])| {
+                let peak = red.max(green).max(blue);
+                let chroma = peak - red.min(green).min(blue);
+                // Give a sizable colored area priority over a black or white border.
+                let colored_area =
+                    count >= total.div_ceil(32) && peak >= count * 60 && chroma >= count * 34;
+                (colored_area, count * 2 + chroma / 255)
+            })?;
+    (count != 0).then(|| (red / count) << 16 | (green / count) << 8 | (blue / count))
 }
 
 fn spotify_session(manager: &SessionManager) -> Result<Option<Session>> {
@@ -511,6 +543,23 @@ fn wall_ticks() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dominant_artwork_color_groups_nearby_shades_and_ignores_transparency() {
+        let pixels = [
+            [164, 50, 20, 255],
+            [184, 54, 24, 255],
+            [174, 52, 22, 255],
+            [17, 90, 236, 255],
+            [17, 90, 236, 255],
+            [17, 90, 236, 0],
+        ];
+        assert_eq!(dominant_color(&pixels), Some(0xAE3416));
+        assert_eq!(dominant_color(&[[255, 0, 0, 0]]), None);
+        let mut dark_cover = vec![[12, 12, 12, 255]; 30];
+        dark_cover.extend([[172, 108, 28, 255]; 3]);
+        assert_eq!(dominant_color(&dark_cover), Some(0xAC6C1C));
+    }
 
     fn seconds(value: u64) -> Duration {
         Duration::from_secs(value)

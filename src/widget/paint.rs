@@ -16,7 +16,37 @@ const RULE: u32 = 0x313D39;
 const WAITING: u32 = 0xA2B4AA;
 const SUNG: u32 = 0x7EE8AE;
 
+#[derive(Default)]
+struct Theme {
+    base: Option<u32>,
+}
+
+impl Theme {
+    fn accent(&self, fallback: u32) -> u32 {
+        self.base.map_or(fallback, |base| blend(base, 0xFFFFFF, 60))
+    }
+
+    fn surface(&self, fallback: u32, amount: u32) -> u32 {
+        self.base
+            .map_or(fallback, |base| blend(0x121416, base, amount))
+    }
+
+    fn active(&self) -> u32 {
+        self.base
+            .map_or(0xC3FFE1, |_| blend(self.accent(MINT), 0xFFFFFF, 45))
+    }
+}
+
+fn blend(from: u32, to: u32, amount: u32) -> u32 {
+    [16, 8, 0].into_iter().fold(0, |color, shift| {
+        let a = (from >> shift) & 255;
+        let b = (to >> shift) & 255;
+        color | (((a * (100 - amount) + b * amount) / 100) << shift)
+    })
+}
+
 pub struct Canvas {
+    theme: Theme,
     factory: ID2D1Factory,
     target: ID2D1DCRenderTarget,
     write: IDWriteFactory,
@@ -86,6 +116,7 @@ impl Canvas {
                 fonts.push(format);
             }
             Ok(Self {
+                theme: Theme::default(),
                 factory,
                 target,
                 write,
@@ -98,6 +129,7 @@ impl Canvas {
     }
 
     pub fn present(&mut self, hwnd: HWND, dpi: u32, view: &Visual) -> Result<f32> {
+        self.theme.base = view.cover.as_ref().and_then(|cover| cover.dominant);
         let prepared = self.prepare(view)?;
         self.max_scroll = prepared
             .plain
@@ -260,13 +292,20 @@ impl Canvas {
         let gradient = self.gradient(
             point(12., 12.),
             point(452., body.bottom),
-            &[(0., 0x202B27), (0.65, 0x141D1A)],
+            &[
+                (0., self.theme.surface(0x202B27, 19)),
+                (0.65, self.theme.surface(0x141D1A, 7)),
+            ],
         )?;
         unsafe {
             self.target
                 .FillRoundedRectangle(&rounded(body, 22.), &gradient);
         }
-        self.outline(rect(12.5, 12.5, 439., prepared.height - 25.), 21.5, RULE);
+        self.outline(
+            rect(12.5, 12.5, 439., prepared.height - 25.),
+            21.5,
+            self.theme.surface(RULE, 28),
+        );
         self.fill(rect(217., 20., 30., 3.), 1.5, color(0x52635B));
 
         if view.visibility.clock {
@@ -294,7 +333,11 @@ impl Canvas {
             } = &view.lyrics
                 && (!current.is_empty() || outgoing.is_some())
             {
-                self.fill(rect(29., 84., 406., 27.), 9., color(0x101815));
+                self.fill(
+                    rect(29., 84., 406., 27.),
+                    9.,
+                    color(self.theme.surface(0x101815, 5)),
+                );
                 self.lyric_line(current, outgoing.as_ref(), None, 39., 89., 386., 17., true)?;
             }
             return Ok(());
@@ -303,8 +346,16 @@ impl Canvas {
         self.fill(rect(29., 89., 406., 1.), 0., color(RULE));
         if view.player_visible() {
             if let Some(progress) = view.progress {
-                self.fill(rect(29., 107., 280., 4.), 0., color(0x36473F));
-                self.fill(rect(29., 107., 280. * progress, 4.), 0., color(MINT));
+                self.fill(
+                    rect(29., 107., 280., 4.),
+                    0.,
+                    color(self.theme.surface(0x36473F, 38)),
+                );
+                self.fill(
+                    rect(29., 107., 280. * progress, 4.),
+                    0.,
+                    color(self.theme.accent(MINT)),
+                );
                 self.label(&view.elapsed, Font::Small, 29., 116., 80., MUTED)?;
                 let duration = self.layout(&view.duration, Font::Small, 80., 24., false, true)?;
                 unsafe {
@@ -337,12 +388,12 @@ impl Canvas {
         self.fill(
             rect(29., top, 406., prepared.card_height),
             12.,
-            color(0x101815),
+            color(self.theme.surface(0x101815, 5)),
         );
         self.outline(
             rect(29.5, top + 0.5, 405., prepared.card_height - 1.),
             11.5,
-            0x293832,
+            self.theme.surface(0x293832, 24),
         );
         let mut y = top + 11.;
         if let LyricsView::Timed {
@@ -457,7 +508,7 @@ impl Canvas {
         } else if hovered {
             0x35443E
         } else if selected {
-            0x314B3E
+            self.theme.surface(0x314B3E, 34)
         } else {
             0x24302C
         };
@@ -483,9 +534,9 @@ impl Canvas {
                 ),
                 10.,
                 if view.focused == Some(button) {
-                    MINT
+                    self.theme.accent(MINT)
                 } else {
-                    0x557465
+                    self.theme.surface(0x557465, 53)
                 },
             );
         }
@@ -503,12 +554,13 @@ impl Canvas {
                 }
             }
             Button::Play if view.playing => {
-                self.fill(rect(x - 4., y - 5.5, 3., 11.), 0., with_alpha(MINT, alpha));
-                self.fill(rect(x + 1., y - 5.5, 3., 11.), 0., with_alpha(MINT, alpha));
+                let accent = with_alpha(self.theme.accent(MINT), alpha);
+                self.fill(rect(x - 4., y - 5.5, 3., 11.), 0., accent);
+                self.fill(rect(x + 1., y - 5.5, 3., 11.), 0., accent);
             }
             Button::Play => self.polygon_alpha(
                 &[(x - 3., y - 5.5), (x + 6., y), (x - 3., y + 5.5)],
-                MINT,
+                self.theme.accent(MINT),
                 alpha,
             )?,
             Button::Previous | Button::Next => {
@@ -562,7 +614,11 @@ impl Canvas {
         let area = rect(x, y, width, height);
         if let Some((text, opacity)) = outgoing {
             let layout = self.layout(text, font, width, height, !compact, compact)?;
-            self.draw_text_clipped(&layout, area, with_alpha(MINT, f32::from(*opacity) / 255.));
+            self.draw_text_clipped(
+                &layout,
+                area,
+                with_alpha(self.theme.accent(MINT), f32::from(*opacity) / 255.),
+            );
         }
         if parts.is_empty() {
             return Ok(());
@@ -575,8 +631,13 @@ impl Canvas {
             &owned
         };
         unsafe {
-            let sung = self.target.CreateSolidColorBrush(&color(SUNG), None)?;
-            let active = self.target.CreateSolidColorBrush(&color(0xC3FFE1), None)?;
+            let sung = self
+                .target
+                .CreateSolidColorBrush(&color(self.theme.accent(SUNG)), None)?;
+            let active_color = self.theme.active();
+            let active = self
+                .target
+                .CreateSolidColorBrush(&color(active_color), None)?;
             let mut start = 0;
             for part in parts {
                 let length = part.text.encode_utf16().count() as u32;
@@ -613,7 +674,7 @@ impl Canvas {
                         point(hit.left, y),
                         point(hit.left + hit.width, y),
                         &[
-                            ((fraction - 0.08).max(0.), 0xC3FFE1),
+                            ((fraction - 0.08).max(0.), active_color),
                             ((fraction + 0.04).min(1.), WAITING),
                         ],
                     )?;

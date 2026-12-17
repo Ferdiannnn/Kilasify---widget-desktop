@@ -22,6 +22,7 @@ Quit Sela from the system tray, then run the latest installer. The installer rep
 
 1. Open **Kilasify** from the Start menu or run `Kilasify.exe`. Drag the clock or the small handle at the top to move the widget. Kilasify remembers its last position.
 2. Play a song in the Spotify desktop app. Kilasify reads the Windows media session to display the title, artist, and artwork shared by Spotify.
+   The widget background, playback accents, and karaoke highlight follow the dominant artwork color. Kilasify uses its green theme when artwork is unavailable.
 3. When timed lyrics are available, the current line appears below the clock, with a green highlight that follows playback. Kilasify uses word-level timing from LRCLIB or Enhanced LRC when available. For standard LRC files, it estimates word timing from each line's timestamp. Click the arrow to see the next line and playback controls. You can read and scroll through the lyrics in the panel when the playback position or timestamps are unavailable.
 4. Select **Import .lrc** (`Impor .lrc` in the app) to use your own lyrics file. Kilasify saves imported lyrics per song and gives them priority the next time the song plays.
 
